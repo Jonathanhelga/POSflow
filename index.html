@@ -318,7 +318,7 @@
         <div class="c-modal__panel" id="c-modal-item-create">
           <header class="c-modal__header">
             <div>
-              <h2 class="c-modal__title">Add New Item</h2>
+              <h2 class="c-modal__title">Add Item</h2>
             </div>
             <button type="button" class="c-modal__close" aria-label="Close" data-modal-close="item-create-modal">&times;</button>
           </header>
@@ -328,6 +328,14 @@
               <ul class="c-added__list" id="js-added-list" aria-live="polite"></ul>
             </div>
             <form class="c-modal__form c-form-grid" id="js-item-create-form">
+                <div class="c-field c-field--full">
+                  <span class="c-field__label" id="item-type-label">Type</span>
+                  <div class="c-segmented" id="js-item-type" role="radiogroup" aria-labelledby="item-type-label">
+                    <button type="button" class="c-segmented__btn is-selected" role="radio" aria-checked="true" data-item-type="product">Product</button>
+                    <button type="button" class="c-segmented__btn" role="radio" aria-checked="false" data-item-type="made">Made-to-order</button>
+                    <button type="button" class="c-segmented__btn" role="radio" aria-checked="false" data-item-type="service">Service</button>
+                  </div>
+                </div>
                 <div class="c-field c-field--full">
                   <label class="c-field__label" for="sku">SKU <span class="c-required">*</span></label>
                   <div class="c-field__row--sku">
@@ -363,17 +371,28 @@
                 </div>
                 <div class="c-field">
                   <label class="c-field__label" for="sell-price">Selling Price <span class="c-required">*</span></label>
-                  <div class="c-input-group">
-                    <span class="c-input-group__symbol" id="c-sell-currency">Rp</span>
-                    <input class="c-field__input" type="text" inputmode="numeric" id="sell-price" placeholder="Selling Price" />
+                  <div class="c-field__row--sku">
+                    <div class="c-input-group">
+                      <span class="c-input-group__symbol" id="c-sell-currency">Rp</span>
+                      <input class="c-field__input" type="text" inputmode="numeric" id="sell-price" placeholder="Selling Price" />
+                    </div>
+                    <label class="c-theme-toggle c-theme-toggle--inline" title="The cashier types the price at each sale, starting from this one">
+                      <span class="c-theme-toggle__label">Enter Price at Sale</span>
+                      <span class="c-theme-toggle__switch">
+                        <input type="checkbox" id="volatile-price-checkbox">
+                        <span class="c-theme-toggle__track">
+                          <span class="c-theme-toggle__knob"></span>
+                        </span>
+                      </span>
+                    </label>
                   </div>
                 </div>
-                <div class="c-field">
+                <div class="c-field" data-tracked-only>
                   <label class="c-field__label" for="min-stock-level">Minimum Stock Level</label>
                   <input class="c-field__input" type="number" id="min-stock-level" placeholder="Minimum Stock Level" step="0.01" min="0" />
                 </div>
-                <div class="c-field">
-                  <label class="c-field__label">Item Quantity &amp; Unit <span class="c-required">*</span></label>
+                <div class="c-field" data-tracked-only>
+                  <label class="c-field__label" for="item-qty">Item Quantity &amp; Unit <span class="c-required">*</span></label>
                   <div class="c-qty-unit">
                     <input class="c-field__input" type="number" id="item-qty" placeholder="Item Quantity" />
                     <select class="c-field__select" id="item-unit">
@@ -390,7 +409,7 @@
                     </select>
                   </div>
                 </div>
-                <div class="c-field c-field--full">
+                <div class="c-field c-field--full" data-tracked-only>
                   <label class="c-field__label" for="supplier-info">Supplier Info</label>
                   <input class="c-field__input" type="text" id="supplier-info" maxlength="255" placeholder="e.g., PT. FreshGoods Supplier" />
                 </div>
@@ -480,12 +499,19 @@
                     <h3 id="order-item-sku"></h3>
                     <h3 id="order-item-name"></h3>
                 </div>
-                <div class="c-detail">
-                  <h3>Price: <span id="order-item-price"></span></h3>
-                  <h3>Stock: <span id="order-item-stock"></span><span id="order-item-unit"></span></h3>
+                <div class="c-detail" id="order-item-detail">
+                  <h3 id="order-item-price-row">Price: <span id="order-item-price"></span></h3>
+                  <h3 id="order-item-stock-row">Stock: <span id="order-item-stock"></span><span id="order-item-unit"></span></h3>
+                </div>
+                <div class="c-field" id="js-order-price-field" hidden>
+                  <label class="c-field__label" for="js-order-price" id="js-order-price-label">Price per unit</label>
+                  <div class="c-input-group">
+                    <span class="c-input-group__symbol" id="js-order-price-currency">Rp</span>
+                    <input class="c-field__input" type="text" inputmode="numeric" id="js-order-price" placeholder="Price per unit" />
+                  </div>
                 </div>
                 <div class="c-field">
-                  <label class="c-field__label" for="order-qty">Quantity</label>
+                  <label class="c-field__label" for="js-order-qty">Quantity</label>
                   <input type="hidden" id="js-current-item-id" value="">
                   <input class="c-field__input" type="number" id="js-order-qty" step="0.1" min="0" placeholder="Enter quantity" value="1" />
                 </div>
@@ -911,6 +937,11 @@
                 </div>
               </div>
 
+              <!-- Shown instead of the update form when the item has no stock count -->
+              <p class="iu-update-form iu-untracked-note" id="iu-untracked-note" hidden>
+                This item does not track stock. Turn on Track Stock in Manage Items to start counting it.
+              </p>
+
               <!-- Update form -->
               <form class="iu-update-form" id="iu-update-form" novalidate>
                 <label class="iu-update-form__label" for="iu-incoming-qty">Add Incoming Stock</label>
@@ -974,11 +1005,11 @@
 
               <!-- Read-only overview -->
               <div class="mi-overview-grid">
-                <div class="mi-readonly">
+                <div class="mi-readonly" data-tracked-only>
                   <span class="mi-readonly__label">Current Stock</span>
                   <span class="mi-readonly__value" id="mi-ro-stock">—</span>
                 </div>
-                <div class="mi-readonly">
+                <div class="mi-readonly" data-tracked-only>
                   <span class="mi-readonly__label">Unit</span>
                   <span class="mi-readonly__value" id="mi-ro-unit">—</span>
                 </div>
@@ -1000,6 +1031,25 @@
               <div class="mi-edit">
                 <span class="mi-edit__title">Edit Details</span>
                 <div class="mi-edit__grid">
+                  <label class="c-theme-toggle c-theme-toggle--inline mi-toggle">
+                    <span class="c-theme-toggle__label">Track Stock</span>
+                    <span class="c-theme-toggle__switch">
+                      <input type="checkbox" id="mi-edit-track-stock">
+                      <span class="c-theme-toggle__track"><span class="c-theme-toggle__knob"></span></span>
+                    </span>
+                  </label>
+                  <label class="c-theme-toggle c-theme-toggle--inline mi-toggle" title="The cashier types the price at each sale, starting from Sell Price">
+                    <span class="c-theme-toggle__label">Enter Price at Sale</span>
+                    <span class="c-theme-toggle__switch">
+                      <input type="checkbox" id="mi-edit-volatile-price">
+                      <span class="c-theme-toggle__track"><span class="c-theme-toggle__knob"></span></span>
+                    </span>
+                  </label>
+                  <div class="mi-field mi-field--full" id="mi-unit-field" hidden>
+                    <label class="mi-field__label" for="mi-edit-unit">Unit</label>
+                    <select id="mi-edit-unit" class="mi-field__input"></select>
+                    <p class="mi-promo-hint">Stock starts at 0. Add stock in Inventory Update after saving.</p>
+                  </div>
                   <div class="mi-field">
                     <label class="mi-field__label" for="mi-edit-cost">Cost Price</label>
                     <div class="mi-input-group">
@@ -1014,11 +1064,11 @@
                       <input type="text" inputmode="numeric" id="mi-edit-sell" class="mi-field__input" placeholder="0" />
                     </div>
                   </div>
-                  <div class="mi-field">
+                  <div class="mi-field" data-tracked-only>
                     <label class="mi-field__label" for="mi-edit-min">Minimum Stock</label>
                     <input type="number" id="mi-edit-min" class="mi-field__input" min="0" step="0.01" placeholder="0" />
                   </div>
-                  <div class="mi-field"> <!-- mi-field--full -->
+                  <div class="mi-field" data-tracked-only>
                     <label class="mi-field__label" for="mi-edit-supplier">Supplier</label>
                     <input type="text" id="mi-edit-supplier" class="mi-field__input" maxlength="255" placeholder="e.g., PT. FreshGoods Supplier" />
                   </div>
@@ -1553,7 +1603,7 @@
 
           <div class="c-actions">
             <div class="c-actions__features">
-              <button id="js-item-create-open" class="btn btn--primary" type="button">Add New Item</button>
+              <button id="js-item-create-open" class="btn btn--primary" type="button">Add Item</button>
               <button id="js-features-open" class="btn btn--secondary" type="button">Other Features</button>
             </div>
             <button id="js-profile-open" class="btn c-profile-btn" type="button">

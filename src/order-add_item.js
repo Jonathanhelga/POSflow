@@ -11,6 +11,8 @@ import {
 import { showToast } from './toast';
 import { showConfirm } from './confirm_modal';
 import { discountedQty, promoSplit, promoLineTotal } from './promo';
+import { isStockTracked, hasVolatilePrice, cartQuantityError, reconcileDraftLine } from './item_type';
+import { attachMoneyInput, parseMoneyInput, formatMoneyInput } from './moneyInput';
 
 let orderedItems = [];
 let selectedRowIndex = -1;
@@ -29,27 +31,51 @@ export function openOrderItemModal(itemID) {
     const item = allItems.find(item => item.id === itemID); 
     if (!item) { return; }
 
-    let matchedItem = orderedItems.find(o => o.id === itemID);
-    document.getElementById('js-order-qty').value = matchedItem ? matchedItem.quantity : 1;
-    document.getElementById('js-order-qty').max = item.stockLevel;
+    const tracked = isStockTracked(item);
+    const volatile = hasVolatilePrice(item);
+    const currency = currentCurrency();
+    const matchedItem = orderedItems.find(o => o.id === itemID);
+    const qtyInput = document.getElementById('js-order-qty');
+    qtyInput.value = matchedItem ? matchedItem.quantity : 1;
+    if (tracked) {qtyInput.max = item.stockLevel;}
+    else {qtyInput.removeAttribute('max');}
 
     document.getElementById('js-current-item-id').value = item.id;
     document.getElementById('order-item-sku').textContent = item.sku || '';
     document.getElementById('order-item-name').textContent = item.itemName;
     document.getElementById('order-item-stock').textContent = item.stockLevel;
-    document.getElementById('order-item-price').textContent = `${getCurrencySymbol(currentCurrency())} ${formatCurrency(item.sellPrice, currentCurrency())}`;
+    document.getElementById('order-item-price').textContent = `${getCurrencySymbol(currency)} ${formatCurrency(item.sellPrice, currency)}`;
     document.getElementById('order-item-unit').textContent = ' ' + item.unit;
+
+    // A volatile item shows its price in the input instead of the Price line, and an
+    // untracked item has no stock to show. The box goes away when both lines do.
+    const priceRow = document.getElementById('order-item-price-row');
+    const stockRow = document.getElementById('order-item-stock-row');
+    priceRow.hidden = volatile;
+    stockRow.hidden = !tracked;
+    document.getElementById('order-item-detail').hidden = priceRow.hidden && stockRow.hidden;
+
+    const priceInput = document.getElementById('js-order-price');
+    document.getElementById('js-order-price-field').hidden = !volatile;
+    if (volatile) {
+        const startPrice = matchedItem ? matchedItem.price : item.sellPrice;
+        priceInput.value = formatMoneyInput(String(startPrice ?? ''), currency);
+        document.getElementById('js-order-price-currency').textContent = getCurrencySymbol(currency);
+        document.getElementById('js-order-price-label').textContent = `Price per ${item.unit || 'unit'}`;
+    }
 
     toggleModal('order-item-modal');
 
-    // Move focus into the quantity field so the user can type a quantity and  press Enter to submit immediately (HTML implicit form submission)
-    const qtyInput = document.getElementById('js-order-qty');
-    requestAnimationFrame(() => { qtyInput.focus(); qtyInput.select(); });
+    // Focus the field the cashier came to change, so they can type and press Enter
+    // to submit immediately (HTML implicit form submission).
+    const firstInput = volatile ? priceInput : qtyInput;
+    requestAnimationFrame(() => { firstInput.focus(); firstInput.select(); });
 }
 
 export function initializeOrderForm(){
     const form = document.getElementById('js-order-item-form');
     if(form){
+        attachMoneyInput(document.getElementById('js-order-price'), currentCurrency);
         fullRender();
         orderModifier();
         updateTotals();
@@ -60,23 +86,32 @@ export function initializeOrderForm(){
             const quantity = parseFloat(document.getElementById('js-order-qty').value) || 1;
             const item = allItems.find(item => item.id === itemId);
             if (!item) return;
-            
-            addItemToOrder(item.id, item.itemName, item.sellPrice, item.costPrice, quantity);
+
+            let price = item.sellPrice;
+            if (hasVolatilePrice(item)) {
+                const priceInput = document.getElementById('js-order-price');
+                const typed = parseMoneyInput(priceInput.value, currentCurrency());
+                if (!typed.valid || typed.value <= 0) {showToast('Enter a price above 0.', 'error'); priceInput.focus(); return;}
+                price = typed.value;
+            }
+
+            if (!addItemToOrder(item.id, item.itemName, price, item.costPrice, quantity)) {return;}
             toggleModal('order-item-modal');
         });
     }
 }
 
+// Returns false when the quantity is refused, so the caller can keep its modal open.
 export function addItemToOrder(itemID, itemName, itemPrice, costPrice, itemQuantity){
     const itemInfo = allItems.find(i => i.id === itemID);
     const itemPromo = itemInfo?.promo ?? null;
-    if (itemInfo && itemQuantity > itemInfo.stockLevel) {
-        showToast(`Only ${itemInfo.stockLevel} ${itemInfo.unit || 'units'} available`, 'error');
-        return;
-    }
+    const error = itemInfo ? cartQuantityError(itemInfo, itemQuantity) : null;
+    if (error) {showToast(error, 'error'); return false;}
     const existingIndex = orderedItems.findIndex(item => item.id === itemID);
     if(existingIndex !== -1){
+        // The price is set again too, because a volatile item can be re-priced here.
         orderedItems[existingIndex].quantity = itemQuantity;
+        orderedItems[existingIndex].price = itemPrice;
     }
     else{
         orderedItems.push({id: itemID, name: itemName, price: itemPrice, costPrice: costPrice, quantity: itemQuantity, promo: itemPromo});
@@ -84,23 +119,24 @@ export function addItemToOrder(itemID, itemName, itemPrice, costPrice, itemQuant
     fullRender();
     updateTotals();
     persistOrder();
+    return true;
 }
 
 export function scanAddItem(itemID){
     const item = allItems.find(item => item.id === itemID);
     if (!item) return;
-    if (item.stockLevel <= 0) { showToast(`${item.itemName} is out of stock`, 'error'); return; }
+    // A scan cannot know today's price, so a volatile item asks for it.
+    if (hasVolatilePrice(item)) {openOrderItemModal(item.id); return;}
 
     const existingIndex = orderedItems.findIndex(item => item.id === itemID);
+    const newQuantity = existingIndex === -1 ? 1 : orderedItems[existingIndex].quantity + 1;
+    const error = cartQuantityError(item, newQuantity);
+    if (error) {showToast(existingIndex === -1 ? error : `Max stock reached (${item.stockLevel})`, 'error'); return;}
+
     if(existingIndex === -1){
         orderedItems.push({id: item.id, name: item.itemName, price: item.sellPrice, costPrice: item.costPrice, quantity: 1, promo: item.promo ?? null});
     }
     else{
-        const newQuantity = orderedItems[existingIndex].quantity + 1;
-        if (newQuantity > item.stockLevel) {
-            showToast(`Max stock reached (${item.stockLevel})`, 'error');
-            return;
-        }
         orderedItems[existingIndex].quantity = newQuantity;
     }
     fullRender();
@@ -274,24 +310,13 @@ export function restoreOrderFromStorage(){
 
     let adjusted = false;
     const reconciled = [];
-    saved.forEach(line => {
-        const live = allItems.find(i => i.id === line.id);
-        // Drop items that were deleted from inventory or are now out of stock.
-        if(!live || live.stockLevel <= 0){
-            adjusted = true;
-            return;
-        }
-        const quantity = Math.min(line.quantity, live.stockLevel);
-        if(quantity !== line.quantity) adjusted = true;
-        // Refresh name/price/cost from the live item so the cart reflects current inventory (and scanned lines saved without costPrice get repaired).
-        reconciled.push({
-            id: live.id,
-            name: live.itemName,
-            price: live.sellPrice,
-            costPrice: live.costPrice,
-            promo: live.promo ?? null,
-            quantity,
-        });
+    saved.forEach(savedLine => {
+        // Drops deleted and sold-out items, clamps to stock, and refreshes name/price/cost
+        // from the live item (a volatile item keeps the price the cashier typed).
+        const result = reconcileDraftLine(savedLine, allItems.find(i => i.id === savedLine.id));
+        if (!result) {adjusted = true; return;}
+        if (result.adjusted) {adjusted = true;}
+        reconciled.push(result.line);
     });
 
     orderedItems = reconciled;

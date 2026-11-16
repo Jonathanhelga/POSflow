@@ -3,6 +3,7 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
 import { getAuth, signInWithCustomToken, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { isPromoExpired } from "./promo";
 import { isValidPaymentMethod, DEFAULT_PAYMENT_METHOD } from "./payment_methods";
+import { isStockTracked, checkoutInventoryUpdate } from "./item_type";
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 
@@ -181,6 +182,9 @@ export async function submitOrder(orderPayload, uid){
             inventorySnaps.push(await transaction.get(ref));
         }
 
+        // Read from the item inside the transaction, not from the cart, so a switch
+        // made on another till while this cart was open is respected.
+        const tracked = [];
         orderPayload.items.forEach((item, i) => {
             const snap = inventorySnaps[i];
             const label = item.name || item.id;
@@ -188,8 +192,9 @@ export async function submitOrder(orderPayload, uid){
                 throw new Error(`"${label}" no longer exists in inventory.`);
             }
             const data = snap.data();
+            tracked[i] = isStockTracked(data);
             const currentStock = Number(data.stockLevel) || 0;
-            if (currentStock < item.quantity) {
+            if (tracked[i] && currentStock < item.quantity) {
                 throw new Error(`Not enough stock for "${label}" (only ${currentStock} left).`);
             }
             if (item.promoDiscountedQty > 0) {
@@ -205,8 +210,11 @@ export async function submitOrder(orderPayload, uid){
             }
         });
 
+        // Each line keeps whether its item was tracked at sale time, so deleting the
+        // order later restocks only what this sale actually took off.
         transaction.set(orderRef, {
             ...orderPayload,
+            items: orderPayload.items.map((item, i) => ({...item, trackStock: tracked[i]})),
             ownerId: uid,
             paymentMethod: isValidPaymentMethod(orderPayload.paymentMethod)
                 ? orderPayload.paymentMethod
@@ -215,17 +223,8 @@ export async function submitOrder(orderPayload, uid){
         });
 
         orderPayload.items.forEach((item, i) => {
-            const updates = {
-                stockLevel: increment(-item.quantity),
-                lastUpdated: serverTimestamp(),
-            };
-            // Only the units that actually got the promo price count against its
-            // lifetime limit, so a partly-discounted line increments by less than
-            // its quantity.
-            if (item.promoDiscountedQty > 0) {
-                updates['promo.usedQty'] = increment(item.promoDiscountedQty);
-            }
-            transaction.update(inventoryRefs[i], updates);
+            const updates = checkoutInventoryUpdate(item, tracked[i], serverTimestamp(), increment);
+            if (updates) {transaction.update(inventoryRefs[i], updates);}
         });
     });
 

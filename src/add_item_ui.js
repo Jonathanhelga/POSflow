@@ -6,6 +6,8 @@ import { toggleModal } from './modal-handler';
 import { showToast } from "./toast";
 import { showConfirm } from './confirm_modal';
 import { buildThemeSwatches, setActiveTheme, getActiveTheme } from './themes';
+import { TYPE_PRESETS, UNTRACKED_STOCK_FIELDS } from './item_type';
+import { initSegmented } from './segmented';
 
 let currencySymbol = 'Rp';
 
@@ -89,8 +91,9 @@ function appendAddedRow(itemData) {
         `${count} item${count === 1 ? '' : 's'} added`;
 }
 
-// Clear only the per-item fields after a save. Unit and Button Theme stay put
-// so a run of similar items (e.g. 20 drinks in "pcs") keeps their shared choice.
+// Clear only the per-item fields after a save. Type, Unit, Button Theme and Enter
+// Price at Sale stay put so a run of similar items (e.g. 20 drinks in "pcs") keeps
+// their shared choice.
 function resetItemFields(skuAutoCheckbox, skuInput) {
     ['item-name', 'cost-price', 'sell-price', 'item-qty', 'min-stock-level',
      'supplier-info', 'js-description'].forEach(id => {
@@ -111,9 +114,28 @@ function resetItemFields(skuAutoCheckbox, skuInput) {
         : skuInput).focus();
 }
 
+// Shows the stock fields only for a Product. Hidden fields are skipped by validation
+// and not read on save, so what they still hold does not matter.
+function showStockFields(tracked) {document.querySelectorAll('#js-item-create-form [data-tracked-only]').forEach(el => {el.hidden = !tracked;});}
+
 export function initInventoryForm() {
     const skuAutoCheckbox = document.getElementById('sku-auto-checkbox');
     const skuInput = document.getElementById('sku');
+    const volatileCheckbox = document.getElementById('volatile-price-checkbox');
+
+    function setSkuAuto(on) {
+        skuAutoCheckbox.checked = on;
+        skuInput.readOnly = on;
+        skuInput.value = on ? generateNextSku(allItems) : '';
+    }
+
+    function applyType(type) {
+        const preset = TYPE_PRESETS[type];
+        showStockFields(preset.trackStock);
+        if (skuAutoCheckbox.checked !== preset.autoSku) {setSkuAuto(preset.autoSku);}
+    }
+
+    const typeControl = initSegmented(document.getElementById('js-item-type'), 'itemType', applyType);
 
     attachMoneyInput(document.getElementById('cost-price'), currentCurrency);
     attachMoneyInput(document.getElementById('sell-price'), currentCurrency);
@@ -132,23 +154,19 @@ export function initInventoryForm() {
 
         clearAddedList();
 
-        if (skuAutoCheckbox.checked) {
-            skuInput.value = generateNextSku(allItems);
-            skuInput.readOnly = true;
-        }
+        // Every session starts as a Product with a fixed price, so not counting
+        // stock or asking for the price is always a choice made on purpose.
+        typeControl.value = 'product';
+        volatileCheckbox.checked = false;
+        showStockFields(true);
+        if (skuAutoCheckbox.checked) {setSkuAuto(true);}
 
         toggleModal('item-create-modal');
     });
 
     skuAutoCheckbox.addEventListener('change', () => {
-        if (skuAutoCheckbox.checked) {
-            skuInput.value = generateNextSku(allItems);
-            skuInput.readOnly = true;
-        } else {
-            skuInput.value = '';
-            skuInput.readOnly = false;
-            skuInput.focus();
-        }
+        setSkuAuto(skuAutoCheckbox.checked);
+        if (!skuAutoCheckbox.checked) {skuInput.focus();}
     });
 
     const form = document.getElementById('js-item-create-form');
@@ -162,13 +180,13 @@ export function initInventoryForm() {
             showToast("Session expired. Please log in again.", 'error');
             return;
         }
+        const { trackStock } = TYPE_PRESETS[typeControl.value];
         const requiredFields = [
             { id: 'sku', label: 'SKU' },
             { id: 'item-name', label: 'Item Name' },
             { id: 'cost-price', label: 'Cost Price' },
             { id: 'sell-price', label: 'Selling Price' },
-            { id: 'item-qty', label: 'Item Quantity' },
-            { id: 'item-unit', label: 'Unit' },
+            ...(trackStock ? [{ id: 'item-qty', label: 'Item Quantity' }, { id: 'item-unit', label: 'Unit' }] : []),
         ];
 
         const emptyFields = requiredFields.filter(f => !document.getElementById(f.id).value.trim());
@@ -236,11 +254,14 @@ export function initInventoryForm() {
             itemName: document.getElementById('item-name').value.trim(),
             costPrice: cost.value,
             sellPrice: sell.value,
+            trackStock,
+            volatilePrice: volatileCheckbox.checked,
             stockLevel: parseFloat(document.getElementById('item-qty').value) || 0,
             minStockLevel: parseFloat(document.getElementById('min-stock-level').value) || 0,
             unit: document.getElementById('item-unit').value,
             supplier: document.getElementById('supplier-info').value.trim(),
             description: document.getElementById('js-description').value.trim(),
+            ...(trackStock ? {} : UNTRACKED_STOCK_FIELDS),
         };
 
         try {

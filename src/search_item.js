@@ -3,6 +3,7 @@ import { renderItemGrid } from './item_ui';
 import { getCategories } from './categories';
 import { getItemCategories } from './item_categories';
 import { syncItemsInPlace } from './item_sync';
+import { isStockTracked } from './item_type';
 
 // Only the listener in startItemsListener writes to this array. Writes elsewhere
 // reach it through Firestore, so no module should change stock or prices by hand:
@@ -28,7 +29,8 @@ function sortItems(items, mode){
     } else if (mode === 'price') {
         sorted.sort((a, b) => (a.sellPrice || 0) - (b.sellPrice || 0));
     } else if (mode === 'stock') {
-        sorted.sort((a, b) => (a.stockLevel || 0) - (b.stockLevel || 0));
+        // Items without a stock count go last; their 0 would otherwise sort first.
+        sorted.sort((a, b) => (isStockTracked(b) - isStockTracked(a)) || ((a.stockLevel || 0) - (b.stockLevel || 0)));
     } else {
         sorted.sort((a, b) => {
             const colorA = a.tagColor || 'zzz';

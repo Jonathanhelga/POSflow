@@ -5,6 +5,7 @@ const path = require('path');
 const admin = require('firebase-admin');
 const { sendOTP } = require('./emailServices');
 const { hasAdminPin, setAdminPin, verifyAdminPin } = require('./adminPinService');
+const { linesToRestock } = require('./orderRestock');
 
 const keyPath = path.join(__dirname, 'serviceAccountKey.json');
 if (fs.existsSync(keyPath)) {
@@ -288,11 +289,12 @@ app.post('/api/orders/delete', adminDeleteLimiter, requireAuth, async (req, res)
             // line records only promoDiscountPct/promoDiscountedQty, with no promo id
             // to check against, so the safe rollback cannot be written at all.
             // stockLevel has none of these problems: it is a bare number with no rules
-            // or identity attached to it.
-            items.forEach((item, i) => {
+            // or identity attached to it. Lines sold while their item had no stock
+            // tracking took nothing off, so they put nothing back.
+            linesToRestock(items).forEach(i => {
                 if (!inventorySnaps[i].exists) return;
                 transaction.update(inventoryRefs[i], {
-                    stockLevel: admin.firestore.FieldValue.increment(item.quantity),
+                    stockLevel: admin.firestore.FieldValue.increment(items[i].quantity),
                     lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
                 });
             });

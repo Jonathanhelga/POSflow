@@ -134,12 +134,13 @@
     user-select: none;
     white-space: nowrap;
 }
-#c-modal-item-create .c-input-group .c-field__input {
+/* Not scoped to the Add Item modal: the Order Form price input uses it too. */
+.c-input-group .c-field__input {
     border: none;
     padding-left: 10px;
     background: transparent;
 }
-#c-modal-item-create .c-input-group .c-field__input:focus {
+.c-input-group .c-field__input:focus {
     border: none;
 }
 

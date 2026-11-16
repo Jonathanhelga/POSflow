@@ -150,6 +150,9 @@ body {
 /* — Form Field — */
 .c-field { margin-bottom: var(--margin-bottom); }
 
+/* The hidden attribute must win over any display rule (.c-field--full, flex rows). */
+[hidden] { display: none !important; }
+
 .c-field__label {
     display: block;
     font-weight: 600;
@@ -283,6 +286,33 @@ body {
     font-size: 0.85rem;
     color: var(--clr-text-secondary);
 }
+
+/* Segmented control: joined buttons, exactly one selected (src/segmented.js) */
+.c-segmented {
+    display: flex;
+    width: 100%;
+    border: 1px solid var(--clr-border);
+    border-radius: var(--radius);
+    background-color: var(--clr-surface-alt);
+    overflow: hidden;
+}
+.c-segmented__btn {
+    flex: 1 1 0;
+    min-height: 44px;
+    padding: 0.5rem 0.9rem;
+    border: none;
+    background: transparent;
+    color: var(--clr-text-secondary);
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+.c-segmented__btn + .c-segmented__btn { border-left: 1px solid var(--clr-border); }
+.c-segmented__btn:hover { background-color: var(--clr-hover); color: var(--clr-text-primary); }
+.c-segmented__btn.is-selected { background-color: var(--clr-button-active); color: #ffffff; }
+.c-segmented__btn:focus-visible { outline: 2px solid var(--clr-primary); outline-offset: -2px; }
 
 /* — Actions Group — */
 .c-actions {

@@ -6,6 +6,7 @@ import { createSelection } from './selection';
 import { formatCurrency, getCurrencySymbol } from './formatCurrency';
 import { skeletonBar } from './skeleton';
 import { attachListKeyNav, rerenderKeepingPlace } from './listKeyNav';
+import { isStockTracked } from './item_type';
 
 let filteredItems = [];
 const selection   = createSelection();
@@ -14,9 +15,13 @@ const HISTORY_PAGE = 5;
 let historyLastDoc = null;
 let historyItemId  = null;
 
-function getStockStatus(current, min) {
-    return Number(current ?? 0) >= Number(min ?? 0) ? 'good' : 'alert';
+// 'untracked' items have stock 0 and min 0, which would otherwise read as 'good'.
+function getStockStatus(item) {
+    if (!isStockTracked(item)) {return 'untracked';}
+    return Number(item.stockLevel ?? 0) >= Number(item.minStockLevel ?? 0) ? 'good' : 'alert';
 }
+
+const STATUS_LABEL = {good: 'GOOD', alert: 'ALERT', untracked: 'NOT TRACKED'};
 
 // ─── Render item list
 
@@ -34,7 +39,7 @@ function renderItemList_Inventory(items) {
 
     const frag = document.createDocumentFragment();
     items.forEach(item => {
-        const status = getStockStatus(item.stockLevel, item?.minStockLevel || 0);
+        const status = getStockStatus(item);
         const card = document.createElement('div');
         card.className = 'iu-card';
         if (selection.is(item)) card.classList.add('iu-card--active');
@@ -47,7 +52,7 @@ function renderItemList_Inventory(items) {
         nameSpan.textContent = item.itemName ?? '—';
         const badge = document.createElement('span');
         badge.className = `iu-badge iu-badge--${status}`;
-        badge.textContent = status === 'good' ? 'GOOD' : 'ALERT';
+        badge.textContent = STATUS_LABEL[status];
         topRow.append(nameSpan, badge);
 
         const bottomRow = document.createElement('div');
@@ -60,11 +65,8 @@ function renderItemList_Inventory(items) {
         const unitSpan = document.createElement('span');
         unitSpan.className = 'iu-card__unit';
         unitSpan.textContent = item.unit ?? '';
-        stockInfo.append(
-            document.createTextNode(`${item.stockLevel ?? 0} `),
-            unitSpan,
-            document.createTextNode(` \u00a0/\u00a0 min ${item.minStockLevel ?? 0}`)
-        );
+        if (status === 'untracked') {stockInfo.textContent = 'Not tracked';}
+        else {stockInfo.append(document.createTextNode(`${item.stockLevel ?? 0} `), unitSpan, document.createTextNode(` \u00a0/\u00a0 min ${item.minStockLevel ?? 0}`));}
         bottomRow.append(skuSpan, stockInfo);
 
         card.append(topRow, bottomRow);
@@ -117,7 +119,8 @@ function populateDetail(item) {
     document.getElementById('iu-detail-name').textContent = item.itemName ?? '—';
     document.getElementById('iu-detail-sku').textContent  = `SKU: ${item.sku ?? '—'}`;
 
-    document.getElementById('iu-min-stock').textContent     = `${item.minStockLevel ?? 0} ${item.unit ?? ''}`;
+    const tracked = isStockTracked(item);
+    document.getElementById('iu-min-stock').textContent     = tracked ? `${item.minStockLevel ?? 0} ${item.unit ?? ''}` : '—';
     document.getElementById('iu-unit').textContent          = item.unit || '—';
     document.getElementById('iu-supplier').textContent      = item.supplier || '—';
 
@@ -135,15 +138,18 @@ function populateDetail(item) {
 }
 
 function renderDetailStock(item) {
-    const status = getStockStatus(item.stockLevel, item?.minStockLevel || 0);
+    const status = getStockStatus(item);
     const badgeEl = document.getElementById('iu-status-badge');
-    badgeEl.textContent = status === 'good' ? 'GOOD' : 'ALERT';
+    badgeEl.textContent = STATUS_LABEL[status];
     badgeEl.className = `iu-detail-badge iu-badge--${status}`;
 
     const tagDot = document.getElementById('iu-detail-tag');
-    tagDot.className = `iu-detail-tag iu-tag--${status === 'good' ? 'good' : 'alert'}`;
+    tagDot.className = `iu-detail-tag iu-tag--${status}`;
 
-    document.getElementById('iu-current-stock').textContent = `${item.stockLevel ?? 0} ${item.unit ?? ''}`;
+    document.getElementById('iu-current-stock').textContent = status === 'untracked' ? 'Not tracked' : `${item.stockLevel ?? 0} ${item.unit ?? ''}`;
+    // An untracked item has no count to add to.
+    document.getElementById('iu-update-form').hidden = status === 'untracked';
+    document.getElementById('iu-untracked-note').hidden = status !== 'untracked';
 }
 
 // ─── Save stock update
@@ -151,7 +157,7 @@ function renderDetailStock(item) {
 async function handleSave(event) {
     event.preventDefault();
     const item = selection.get();
-    if (!item) return;
+    if (!item || !isStockTracked(item)) return;
 
     const input = document.getElementById('iu-incoming-qty');
     const qty   = Number(input.value);

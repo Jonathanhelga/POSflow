@@ -8,6 +8,7 @@ import { showToast } from './toast';
 import { createSelection } from './selection';
 import { skeletonBar } from './skeleton';
 import { attachListKeyNav, rerenderKeepingPlace } from './listKeyNav';
+import { isStockTracked } from './item_type';
 let filteredItems = [];
 const selection   = createSelection();
 
@@ -87,7 +88,8 @@ function renderItemList_Barcode(items) {
         unitSpan.className = 'bg-card__unit';
         unitSpan.textContent = item.unit ?? '';
         stockSpan.appendChild(unitSpan);
-        secondRow.append(priceSpan, stockSpan);
+        secondRow.append(priceSpan);
+        if (isStockTracked(item)) {secondRow.append(stockSpan);}
 
         card.append(topRow, secondRow);
         card.addEventListener('click', () => selectItem(item));

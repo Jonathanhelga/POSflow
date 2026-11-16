@@ -13,6 +13,7 @@ import { getCategories } from './categories';
 import { getItemCategories } from './item_categories';
 import { endOfDayMs, toDateInputValue, promoRemaining } from './promo';
 import { swatchFor, themeName, buildThemeSwatches, setActiveTheme, getActiveTheme } from './themes';
+import { isStockTracked, hasVolatilePrice, UNTRACKED_STOCK_FIELDS } from './item_type';
 let filteredItems  = [];
 const selection    = createSelection();
 let selectedCategories = new Set();
@@ -146,8 +147,7 @@ function populateDetail(item) {
     document.getElementById('mi-detail-sku').textContent  = `SKU: ${item.sku ?? '—'}`;
 
     // Read-only overview
-    document.getElementById('mi-ro-stock').textContent   = `${item.stockLevel ?? 0} ${item.unit ?? ''}`.trim();
-    document.getElementById('mi-ro-unit').textContent    = item.unit || '—';
+    renderStockOverview(item);
     document.getElementById('mi-ro-created').textContent = formatTimestamp(item.createdAt);
     document.getElementById('mi-ro-updated').textContent = formatTimestamp(item.lastUpdated);
     document.getElementById('mi-ro-desc').textContent    = item.description || '—';
@@ -158,6 +158,10 @@ function populateDetail(item) {
     document.getElementById('mi-edit-sell').value     = item.sellPrice == null ? '' : formatMoneyInput(String(item.sellPrice), currentCurrency());
     document.getElementById('mi-edit-min').value      = item.minStockLevel ?? '';
     document.getElementById('mi-edit-supplier').value = item.supplier ?? '';
+    document.getElementById('mi-edit-track-stock').checked = isStockTracked(item);
+    document.getElementById('mi-edit-volatile-price').checked = hasVolatilePrice(item);
+    document.getElementById('mi-edit-unit').value = item.unit || 'pcs';
+    applyTrackStockSwitch();
     fillPromoFields(item.promo);
     selectedCategories = new Set(getItemCategories(item));
     buildCategoryChips();
@@ -168,6 +172,36 @@ function populateDetail(item) {
     historyLastDoc = null;
     historyItemId  = item.id;
     loadMetaHistory(item.id, false);
+}
+
+//  Stock tracking
+
+// The overview shows what is saved, so it follows the item and not the switch.
+function renderStockOverview(item) {
+    const tracked = isStockTracked(item);
+    document.querySelectorAll('.mi-overview-grid [data-tracked-only]').forEach(el => {el.hidden = !tracked;});
+    document.getElementById('mi-ro-stock').textContent = `${item.stockLevel ?? 0} ${item.unit ?? ''}`.trim();
+    document.getElementById('mi-ro-unit').textContent  = item.unit || '—';
+}
+
+// The edit fields follow the switch. Turning tracking on for an untracked item also
+// asks for a unit, because it has none.
+function applyTrackStockSwitch() {
+    const on = document.getElementById('mi-edit-track-stock').checked;
+    document.querySelectorAll('.mi-edit [data-tracked-only]').forEach(el => {el.hidden = !on;});
+    const item = selection.get();
+    document.getElementById('mi-unit-field').hidden = !(on && item && !isStockTracked(item));
+}
+
+// The stock fields to save, or { error }.
+function readStockFields(item) {
+    if (!document.getElementById('mi-edit-track-stock').checked) {return { trackStock: false, ...UNTRACKED_STOCK_FIELDS };}
+    const minStockLevel = parseFloat(document.getElementById('mi-edit-min').value);
+    if (!Number.isFinite(minStockLevel) || minStockLevel < 0) {return { error: 'Minimum Stock must be a number of 0 or more.' };}
+    const fields = { trackStock: true, minStockLevel, supplier: document.getElementById('mi-edit-supplier').value.trim() };
+    // stockLevel is already 0 on an untracked item, so only the unit is new.
+    if (!isStockTracked(item)) {fields.unit = document.getElementById('mi-edit-unit').value;}
+    return { fields };
 }
 
 //  Promotion fields
@@ -309,6 +343,10 @@ function historyFieldSpecs(currencyCode) {
     return [
         { key: 'costPrice',     label: 'Cost price',    format: money },
         { key: 'sellPrice',     label: 'Sell price',    format: money },
+        { key: 'trackStock',    label: 'Track stock',   format: v => (v !== false ? 'On' : 'Off') },
+        { key: 'volatilePrice', label: 'Enter price at sale', format: v => (v === true ? 'On' : 'Off') },
+        { key: 'stockLevel',    label: 'Stock',         format: v => `${v ?? 0}` },
+        { key: 'unit',          label: 'Unit',          format: v => v || '(none)' },
         { key: 'minStockLevel', label: 'Minimum stock', format: v => `${v ?? 0}` },
         { key: 'supplier',      label: 'Supplier',      format: v => (v && String(v).trim()) ? String(v).trim() : '(none)' },
         { key: 'categories',    label: 'Categories',    format: fmtCategories },
@@ -319,8 +357,10 @@ function historyFieldSpecs(currencyCode) {
 
 // Compare the item's previous values against the newly-saved fields and return
 // an array of { field, label, from, to } for only the fields that changed.
+// A field this save does not write is skipped, since it cannot have changed.
 function computeChanges(oldItem, newFields, currencyCode) {
     return historyFieldSpecs(currencyCode).reduce((changes, spec) => {
+        if (!(spec.key in newFields)) {return changes;}
         const from = spec.format(oldItem[spec.key]);
         const to   = spec.format(newFields[spec.key]);
         if (from !== to) changes.push({ field: spec.key, label: spec.label, from, to });
@@ -342,8 +382,6 @@ async function handleSave(event) {
     const sell          = parseMoneyInput(document.getElementById('mi-edit-sell').value, currentCurrency());
     const costPrice     = cost.value;
     const sellPrice     = sell.value;
-    const minStockLevel = parseFloat(document.getElementById('mi-edit-min').value);
-    const supplier      = document.getElementById('mi-edit-supplier').value.trim();
     const categories    = [...selectedCategories];
     const tagColor      = getActiveTheme(document.getElementById('mi-edit-theme'));
 
@@ -355,10 +393,8 @@ async function handleSave(event) {
         showFeedback('Sell Price must be a number of 0 or more.', 'error');
         return;
     }
-    if (!Number.isFinite(minStockLevel) || minStockLevel < 0) {
-        showFeedback('Minimum Stock must be a number of 0 or more.', 'error');
-        return;
-    }
+    const { fields: stockFields, error: stockError } = readStockFields(item);
+    if (stockError) {showFeedback(stockError, 'error'); return;}
 
     const { promo, error: promoError } = readPromoFromForm();
     if (promoError) {
@@ -366,7 +402,18 @@ async function handleSave(event) {
         return;
     }
 
-    const fields = { costPrice, sellPrice, minStockLevel, supplier, categories, tagColor, promo };
+    if (isStockTracked(item) && !stockFields.trackStock && (item.stockLevel ?? 0) > 0) {
+        const ok = await showConfirm({
+            title: 'Stop tracking stock?',
+            message: `${item.itemName ?? 'This item'} has ${item.stockLevel} ${item.unit || 'units'} in stock. Turning tracking off clears that count, its minimum stock and supplier.`,
+            confirmText: 'Stop Tracking',
+            danger: true,
+        });
+        if (!ok) {return;}
+    }
+
+    const volatilePrice = document.getElementById('mi-edit-volatile-price').checked;
+    const fields = { costPrice, sellPrice, volatilePrice, ...stockFields, categories, tagColor, promo };
 
     // Diff against the item's current (pre-save) values BEFORE we mutate `item`
     // below, so the history captures exactly what this save changed.
@@ -384,6 +431,8 @@ async function handleSave(event) {
         // Re-sync the promo block so the usage readout and the Remove button
         // reflect what was just saved (a removal disables the button).
         fillPromoFields(item.promo);
+        renderStockOverview(item);
+        applyTrackStockSwitch();
 
         // Log a history entry only when something actually changed.
         if (changes.length > 0) {
@@ -561,7 +610,7 @@ function handleItemsChanged() {
     if (document.getElementById('manage-item-modal').classList.contains('is-hidden')) return;
     const item = selection.get();
     if (item && !allItems.includes(item)) {clearDetail();}
-    else if (item) {document.getElementById('mi-ro-stock').textContent = `${item.stockLevel ?? 0} ${item.unit ?? ''}`.trim();}
+    else if (item) {renderStockOverview(item);}
     refreshItemList();
 }
 
@@ -570,6 +619,10 @@ export function initManageItem(user) {
     if (!openBtn) return;
 
     buildThemeSwatches(document.getElementById('mi-edit-theme'));
+
+    // Same unit list as the Add Item form, copied so the two cannot drift apart.
+    document.getElementById('mi-edit-unit').replaceChildren(...[...document.getElementById('item-unit').options].map(o => o.cloneNode(true)));
+    document.getElementById('mi-edit-track-stock').addEventListener('change', applyTrackStockSwitch);
 
     // Attached once at boot, not on each open, so the listener does not stack.
     attachMoneyInput(document.getElementById('mi-edit-cost'), currentCurrency);

@@ -153,6 +153,8 @@ flex: 0  1 auto	0	1	auto	Don't grow, can shrink, starting from its natural size
 }
 .iu-badge--good  { background: var(--clr-status-pos-bg); color: var(--clr-status-pos-fg); }
 .iu-badge--alert { background: var(--clr-status-neg-bg); color: var(--clr-status-neg-fg); }
+.iu-badge--untracked { background: var(--clr-surface-alt); color: var(--clr-text-secondary); }
+.iu-tag--untracked { background-color: var(--clr-border); }
 
 /*  Right panel: detail + update  */
 
@@ -331,6 +333,12 @@ flex: 0  1 auto	0	1	auto	Don't grow, can shrink, starting from its natural size
 }
 
 /* Feedback */
+
+.iu-untracked-note {
+    margin-bottom: 0;
+    font-size: 0.85rem;
+    color: var(--clr-text-secondary);
+}
 
 .iu-feedback {
     margin-top: 7px;
