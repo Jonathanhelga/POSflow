@@ -101,6 +101,20 @@
 
 .c-form-grid .c-field { margin-bottom: 0; min-width: 0; }
 .c-form-grid .c-field--full { grid-column: 1 / -1; }
+/* The Type picker stays pinned to the top of the scrolling modal body while the fields below scroll under it.
+   top cancels the body's 2rem padding-top, so it pins flush under the header instead of leaving a see-through gap.
+   Each negative margin cancels its padding, so the bar's background reaches the body edges without moving the layout. */
+#c-modal-item-create .c-field--sticky {
+    position: sticky;
+    top: -2rem;
+    z-index: 2;
+    margin: -1rem -2.25rem -1rem;
+    padding: 1rem 2.25rem;
+    background-color: var(--clr-modal-panel);
+    transition: box-shadow 0.15s ease;
+}
+/* Divider while pinned (is-stuck is set in add_item_ui.js). A shadow, not a border, so the bar does not grow 1px and shift the fields. */
+#c-modal-item-create .c-field--sticky.is-stuck { box-shadow: 0 1px 0 var(--clr-border); }
 /* A field that belongs to the row above it (the price toggle under both prices). */
 .c-form-grid .c-field--tight { margin-top: -0.75rem; }
 

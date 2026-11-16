@@ -135,6 +135,11 @@ export function initInventoryForm() {
 
     const typeControl = initSegmented(document.getElementById('js-item-type'), 'itemType', type => showStockFields(TYPE_PRESETS[type].trackStock));
 
+    // The Type field is position: sticky. Once its top reaches the body's top edge it is pinned, so show the divider line under it.
+    const formBody = document.querySelector('#c-modal-item-create .c-modal__body');
+    const typeField = formBody.querySelector('.c-field--sticky');
+    formBody.addEventListener('scroll', () => {typeField.classList.toggle('is-stuck', typeField.getBoundingClientRect().top <= formBody.getBoundingClientRect().top + formBody.clientTop);}, {passive: true});
+
     attachCombobox(document.getElementById('item-unit'), () => unitGroups(allItems), {toggleLabel: 'Show units'});
     ['item-unit', 'item-min-qty', 'item-qty-step'].forEach(id => document.getElementById(id).addEventListener('input', updateQtyRulesHint));
 
