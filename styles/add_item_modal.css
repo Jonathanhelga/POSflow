@@ -83,30 +83,99 @@
     font-weight: 700;
 }
 
+/* One gap and one box height for the whole form, so every column edge and every box lines up. */
+#c-modal-item-create {
+    --form-col-gap: 1.75rem;
+    --field-h: 48px;
+    --field-pad-x: 14px;
+}
+
 .c-form-grid {
     display: grid;
     grid-template-columns: 1fr;
-    column-gap: 1.75rem;
-    row-gap: 2rem;
+    column-gap: var(--form-col-gap);
+    row-gap: 1.5rem;
 }
 
 @media (min-width: 720px) { .c-form-grid { grid-template-columns: 1fr 1fr; } }
 
-.c-form-grid .c-field { margin-bottom: 0;        min-width: 0;  }
+.c-form-grid .c-field { margin-bottom: 0; min-width: 0; }
 .c-form-grid .c-field--full { grid-column: 1 / -1; }
+/* A field that belongs to the row above it (the price toggle under both prices). */
+.c-form-grid .c-field--tight { margin-top: -0.75rem; }
 
-/* Slightly larger inputs to feel less cramped */
 #c-modal-item-create .c-field__input,
 #c-modal-item-create .c-field__select,
 #c-modal-item-create .c-field__textarea {
-    padding: 12px 14px;
+    padding: 0 var(--field-pad-x);
     font-size: 1rem;
     background-color: var(--clr-input-bg);
 }
+#c-modal-item-create .c-field__input,
+#c-modal-item-create .c-field__select { height: var(--field-h); }
+#c-modal-item-create .c-combobox .c-field__input { padding-right: 40px; }
+#c-modal-item-create .c-field__textarea { padding-top: 12px; padding-bottom: 12px; resize: vertical; }
 
 #c-modal-item-create .c-field__label {
-    margin-bottom: 20px;
+    margin-bottom: 8px;
     color: var(--clr-text-primary);
+}
+
+/* Toggles are drawn as boxes the same height and inner padding as the inputs. */
+#c-modal-item-create .c-theme-toggle--inline {
+    gap: 12px;
+    margin: 0;
+    min-height: var(--field-h);
+    padding: 0 var(--field-pad-x);
+    box-sizing: border-box;
+    border-radius: var(--radius);
+    background-color: var(--clr-surface-alt);
+}
+#c-modal-item-create .c-theme-toggle--inline .c-theme-toggle__label {
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--clr-text-primary);
+}
+.c-theme-toggle__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 10px 0;
+}
+.c-theme-toggle__note {
+    font-size: 0.85rem;
+    color: var(--clr-text-secondary);
+}
+
+/* SKU input with its Auto-generate toggle beside it, on one line. */
+.c-inline-row {
+    display: flex;
+    gap: 8px;
+}
+.c-inline-row .c-field__input { flex: 1 1 auto; min-width: 0; }
+.c-inline-row .c-theme-toggle--inline { flex: 0 0 auto; }
+
+/* Theme swatches in an input-sized box, with the chosen theme's name at the right end. */
+.c-swatch-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: var(--field-h);
+    padding: 0 var(--field-pad-x);
+    box-sizing: border-box;
+    border: 1px solid var(--clr-border);
+    border-radius: var(--radius);
+    background-color: var(--clr-input-bg);
+}
+.c-swatch-box .c-swatches { --swatch-gap: var(--clr-input-bg); gap: 14px; padding: 0; }
+.c-swatch-box .c-swatch { width: 28px; height: 28px; }
+.c-swatch-box .c-swatches__name { white-space: nowrap; }
+/* No room for the name beside seven swatches on a phone; the ring already marks the choice. */
+@media (max-width: 719px) {
+    .c-swatch-box .c-swatches { flex: 1; justify-content: space-between; gap: 6px; }
+    .c-swatch-box .c-swatches__name { display: none; }
 }
 
 /*  Input group: currency symbol prefix + input  */
@@ -144,17 +213,21 @@
     border: none;
 }
 
-/* Quantity + Unit inline row */
-.c-qty-unit {
-    display: flex;
-    width: 100%;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+/* Unit, Minimum Order and Step on one row. Four columns with the form's own gap put the
+   edge between Unit and Minimum Order exactly on the form's middle column edge. */
+.c-sale-rules {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem var(--form-col-gap);
 }
-.c-qty-unit input  { flex: 2 1 0; } /* ~67% width */
-.c-qty-unit select { flex: 1 1 0; } /* ~33% width */
+.c-sale-rules__unit { grid-column: 1 / -1; }
+@media (min-width: 720px) {
+    .c-sale-rules { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .c-sale-rules__unit { grid-column: span 2; }
+}
+#c-modal-item-create .c-input-group { height: var(--field-h); box-sizing: border-box; border-radius: var(--radius); overflow: hidden; }
+#c-modal-item-create .c-input-group .c-field__input { height: 100%; padding-left: 12px; }
+#c-modal-item-create .c-input-group__symbol { min-width: 44px; justify-content: center; padding: 0 12px; }
 
 #c-modal-item-create .c-modal__footer {
     padding: 1.25rem 2.25rem;

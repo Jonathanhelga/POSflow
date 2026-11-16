@@ -11,7 +11,7 @@ import {
 import { showToast } from './toast';
 import { showConfirm } from './confirm_modal';
 import { discountedQty, promoSplit, promoLineTotal } from './promo';
-import { isStockTracked, hasVolatilePrice, cartQuantityError, reconcileDraftLine } from './item_type';
+import { isStockTracked, hasVolatilePrice, cartQuantityError, reconcileDraftLine, quantityRules, allowedQuantities, roundQty } from './item_type';
 import { attachMoneyInput, parseMoneyInput, formatMoneyInput } from './moneyInput';
 
 let orderedItems = [];
@@ -35,17 +35,23 @@ export function openOrderItemModal(itemID) {
     const volatile = hasVolatilePrice(item);
     const currency = currentCurrency();
     const matchedItem = orderedItems.find(o => o.id === itemID);
+    // min and step make the arrow keys move between allowed quantities. The first add
+    // starts at the item's Minimum Order.
+    const rules = quantityRules(item);
     const qtyInput = document.getElementById('js-order-qty');
-    qtyInput.value = matchedItem ? matchedItem.quantity : 1;
+    qtyInput.min = rules.minQty;
+    qtyInput.step = rules.qtyStep;
+    qtyInput.value = matchedItem ? matchedItem.quantity : rules.minQty;
     if (tracked) {qtyInput.max = item.stockLevel;}
     else {qtyInput.removeAttribute('max');}
+    document.getElementById('js-order-qty-hint').textContent = `Allowed: ${allowedQuantities(rules)} ${item.unit || ''}`.trim();
 
     document.getElementById('js-current-item-id').value = item.id;
     document.getElementById('order-item-sku').textContent = item.sku || '';
     document.getElementById('order-item-name').textContent = item.itemName;
     document.getElementById('order-item-stock').textContent = item.stockLevel;
     document.getElementById('order-item-price').textContent = `${getCurrencySymbol(currency)} ${formatCurrency(item.sellPrice, currency)}`;
-    document.getElementById('order-item-unit').textContent = ' ' + item.unit;
+    document.getElementById('order-item-unit').textContent = item.unit ? ' ' + item.unit : '';
 
     // A volatile item shows its price in the input instead of the Price line, and an
     // untracked item has no stock to show. The box goes away when both lines do.
@@ -83,7 +89,8 @@ export function initializeOrderForm(){
             event.preventDefault();
             
             const itemId = document.getElementById('js-current-item-id').value; //is the itemID
-            const quantity = parseFloat(document.getElementById('js-order-qty').value) || 1;
+            // NaN when empty, which cartQuantityError reports.
+            const quantity = roundQty(parseFloat(document.getElementById('js-order-qty').value));
             const item = allItems.find(item => item.id === itemId);
             if (!item) return;
 
@@ -128,13 +135,15 @@ export function scanAddItem(itemID){
     // A scan cannot know today's price, so a volatile item asks for it.
     if (hasVolatilePrice(item)) {openOrderItemModal(item.id); return;}
 
+    // The first scan adds the Minimum Order, each later scan adds one Step.
+    const {minQty, qtyStep} = quantityRules(item);
     const existingIndex = orderedItems.findIndex(item => item.id === itemID);
-    const newQuantity = existingIndex === -1 ? 1 : orderedItems[existingIndex].quantity + 1;
+    const newQuantity = existingIndex === -1 ? minQty : roundQty(orderedItems[existingIndex].quantity + qtyStep);
     const error = cartQuantityError(item, newQuantity);
-    if (error) {showToast(existingIndex === -1 ? error : `Max stock reached (${item.stockLevel})`, 'error'); return;}
+    if (error) {showToast(error, 'error'); return;}
 
     if(existingIndex === -1){
-        orderedItems.push({id: item.id, name: item.itemName, price: item.sellPrice, costPrice: item.costPrice, quantity: 1, promo: item.promo ?? null});
+        orderedItems.push({id: item.id, name: item.itemName, price: item.sellPrice, costPrice: item.costPrice, quantity: newQuantity, promo: item.promo ?? null});
     }
     else{
         orderedItems[existingIndex].quantity = newQuantity;
@@ -326,7 +335,7 @@ export function restoreOrderFromStorage(){
     persistOrder();
 
     if(reconciled.length === 0){ if(adjusted) showToast('Your saved order items are no longer available.', 'info'); return; }
-    if(adjusted){ showToast('Restored your order. Some items were adjusted to current stock.', 'info');} 
+    if(adjusted){ showToast('Restored your order. Some quantities were adjusted to current stock or quantity rules.', 'info');} 
     else { showToast('Restored your previous order.'); }
 }
 
@@ -342,7 +351,7 @@ function updateTotals(){
 
     const currency = currentCurrency();
     const symbol = getCurrencySymbol(currency);
-    document.getElementById('order-total-items').textContent = totalQty;
+    document.getElementById('order-total-items').textContent = roundQty(totalQty);
     document.getElementById('order-total-price').textContent = `${symbol} ${formatCurrency(subtotal, currency)}`;
     document.getElementById('order-tax-label').textContent = taxRate;
     document.getElementById('order-tax-amount').textContent = `${symbol} ${formatCurrency(taxAmount, currency)}`;
@@ -440,7 +449,7 @@ async function handleCheckoutFormSubmit(e) {
 
     const orderPayload = {
         items: mappedItems,
-        totalQuantity: orderedItems.reduce((sum, item) => sum + item.quantity, 0),
+        totalQuantity: roundQty(orderedItems.reduce((sum, item) => sum + item.quantity, 0)),
         subtotal,
         discountPct,
         discountAmount,

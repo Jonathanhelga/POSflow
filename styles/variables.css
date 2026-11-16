@@ -168,6 +168,16 @@ body {
 
 /* .c-field__input-group-flex .c-field__input { flex: 1; } */
 
+/* Grey note under a quantity field listing the allowed quantities ("100, 101, 102 ...").
+   Not .c-field__hint: setupWizard.css styles that one for the landing page. */
+.c-qty-hint {
+    margin: 6px 0 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--clr-text-secondary);
+}
+.c-qty-hint:empty { display: none; }
+
 .c-required {
     color: var(--clr-danger);
     font-weight: 700;
@@ -190,13 +200,6 @@ body {
 .c-field__input:read-only {
     background-color: var(--clr-surface-alt);
     cursor: default;
-}
-
-.c-field__row--sku {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
 }
 
 .c-theme-toggle--inline {
@@ -262,30 +265,71 @@ body {
     box-shadow: 0 0 0 2px var(--swatch-gap), 0 0 0 4px var(--clr-primary);
 }
 
-/* Boxed variant: sits in a box matching .c-field__input so it lines up with the inputs beside it */
-.c-swatches--boxed {
-    --swatch-gap: var(--clr-input-bg);
-    justify-content: space-between;
-    align-items: center;
-    padding: 8.5px 14px;   /* 28px circles + this = .c-field__input height */
-    border: 1px solid var(--clr-border);
-    border-radius: var(--radius);
-    background-color: var(--clr-input-bg);
-}
-.c-swatches--boxed .c-swatch {
-    width: 28px;
-    height: 28px;
-}
-
-.c-swatches__head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-}
 .c-swatches__name {
     font-size: 0.85rem;
     color: var(--clr-text-secondary);
 }
+
+/* Combobox: text input with its own suggestion list (src/combobox.js) */
+.c-combobox { position: relative; }
+.c-combobox input { padding-right: 40px; }
+.c-combobox__toggle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--clr-text-secondary);
+    cursor: pointer;
+}
+.c-combobox__toggle:hover { color: var(--clr-text-primary); }
+/* Chevron drawn with two borders; it flips to point up while the list is open. */
+.c-combobox__toggle::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform 0.15s ease;
+}
+.c-combobox.is-open .c-combobox__toggle::before { transform: translateY(2px) rotate(225deg); }
+.c-combobox__list {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 30;
+    max-height: 240px;
+    overflow-y: auto;
+    padding: 4px;
+    border: 1px solid var(--clr-border);
+    border-radius: var(--radius);
+    background-color: var(--clr-input-bg);
+    box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.45);
+}
+.c-combobox__group {
+    padding: 8px 10px 4px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--clr-text-secondary);
+}
+.c-combobox__option {
+    padding: 8px 10px;
+    border-radius: 8px;
+    color: var(--clr-text-primary);
+    cursor: pointer;
+}
+.c-combobox__option:hover,
+.c-combobox__option.is-active { background-color: var(--clr-hover); }
+.c-combobox__option[aria-selected="true"] { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .c-combobox__toggle::before { transition: none; } }
 
 /* Segmented control: joined buttons, exactly one selected (src/segmented.js) */
 .c-segmented {

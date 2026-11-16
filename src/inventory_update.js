@@ -1,12 +1,12 @@
 import { db, getCurrentCurrency as currentCurrency, addStockUpdateHistory, fetchStockHistory } from './firebase';
-import { doc, updateDoc, increment, serverTimestamp } from 'firebase/firestore';
+import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { toggleModal } from './modal-handler';
 import { allItems, getItemsStatus, onItemsChanged, filterItems } from './search_item';
 import { createSelection } from './selection';
 import { formatCurrency, getCurrencySymbol } from './formatCurrency';
 import { skeletonBar } from './skeleton';
 import { attachListKeyNav, rerenderKeepingPlace } from './listKeyNav';
-import { isStockTracked } from './item_type';
+import { isStockTracked, roundQty } from './item_type';
 
 let filteredItems = [];
 const selection   = createSelection();
@@ -162,8 +162,9 @@ async function handleSave(event) {
     const input = document.getElementById('iu-incoming-qty');
     const qty   = Number(input.value);
 
-    if (!Number.isInteger(qty) || qty <= 0) {
-        showFeedback('Please enter a valid whole number greater than 0.', 'error');
+    // Decimals are allowed, because an item sold in steps of 0.5 m is restocked the same way.
+    if (input.value.trim() === '' || !Number.isFinite(qty) || qty <= 0 || roundQty(qty) !== qty) {
+        showFeedback('Enter a number above 0, with at most 3 decimals.', 'error');
         return;
     }
 
@@ -172,11 +173,15 @@ async function handleSave(event) {
     btn.textContent = 'Saving...';
 
     try {
-        const previousStock = item.stockLevel ?? 0;
-
-        await updateDoc(doc(db, 'inventory', item.id), {
-            stockLevel:  increment(qty),
-            lastUpdated: serverTimestamp(),
+        // A transaction instead of increment(), so the stock is saved as an exact rounded
+        // value. increment(0.1) adds on the server and can leave 99.69999999999999.
+        const ref = doc(db, 'inventory', item.id);
+        const {previousStock, newStock} = await runTransaction(db, async (transaction) => {
+            const snap = await transaction.get(ref);
+            const previousStock = Number(snap.data()?.stockLevel) || 0;
+            const newStock = roundQty(previousStock + qty);
+            transaction.update(ref, {stockLevel: newStock, lastUpdated: serverTimestamp()});
+            return {previousStock, newStock};
         });
 
         try {
@@ -187,7 +192,7 @@ async function handleSave(event) {
 
         populateDetail(item);
         input.value = '';
-        showFeedback( `Added ${qty} ${item.unit ?? 'units'}. New stock: ${item.stockLevel}.`, 'success');
+        showFeedback(`Added ${qty} ${item.unit || 'units'}. New stock: ${newStock}.`, 'success');
 
     } catch (err) {
         console.error('Stock update failed:', err);

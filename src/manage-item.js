@@ -13,7 +13,9 @@ import { getCategories } from './categories';
 import { getItemCategories } from './item_categories';
 import { endOfDayMs, toDateInputValue, promoRemaining } from './promo';
 import { swatchFor, themeName, buildThemeSwatches, setActiveTheme, getActiveTheme } from './themes';
-import { isStockTracked, hasVolatilePrice, UNTRACKED_STOCK_FIELDS } from './item_type';
+import { isStockTracked, hasVolatilePrice, UNTRACKED_STOCK_FIELDS, quantityRules, parseQuantityRules, quantityRulesHint } from './item_type';
+import { unitGroups } from './unit_suggestions';
+import { attachCombobox } from './combobox';
 let filteredItems  = [];
 const selection    = createSelection();
 let selectedCategories = new Set();
@@ -160,7 +162,11 @@ function populateDetail(item) {
     document.getElementById('mi-edit-supplier').value = item.supplier ?? '';
     document.getElementById('mi-edit-track-stock').checked = isStockTracked(item);
     document.getElementById('mi-edit-volatile-price').checked = hasVolatilePrice(item);
-    document.getElementById('mi-edit-unit').value = item.unit || 'pcs';
+    document.getElementById('mi-edit-unit').value = item.unit || 'piece';
+    const {minQty, qtyStep} = quantityRules(item);
+    document.getElementById('mi-edit-min-qty').value = minQty;
+    document.getElementById('mi-edit-qty-step').value = qtyStep;
+    updateQtyRulesHint();
     applyTrackStockSwitch();
     fillPromoFields(item.promo);
     selectedCategories = new Set(getItemCategories(item));
@@ -185,23 +191,31 @@ function renderStockOverview(item) {
 }
 
 // The edit fields follow the switch. Turning tracking on for an untracked item also
-// asks for a unit, because it has none.
+// explains where its stock starts.
 function applyTrackStockSwitch() {
     const on = document.getElementById('mi-edit-track-stock').checked;
     document.querySelectorAll('.mi-edit [data-tracked-only]').forEach(el => {el.hidden = !on;});
     const item = selection.get();
-    document.getElementById('mi-unit-field').hidden = !(on && item && !isStockTracked(item));
+    document.getElementById('mi-track-start-hint').hidden = !(on && item && !isStockTracked(item));
+}
+
+function updateQtyRulesHint() {document.getElementById('mi-qty-rules-hint').textContent = quantityRulesHint(document.getElementById('mi-edit-min-qty').value, document.getElementById('mi-edit-qty-step').value, document.getElementById('mi-edit-unit').value);}
+
+// Unit, Minimum Order and Step, which every item has. Returns { fields } or { error }.
+function readQuantityFields() {
+    const unit = document.getElementById('mi-edit-unit').value.trim();
+    if (!unit) {return { error: 'Unit is required.' };}
+    const rules = parseQuantityRules(document.getElementById('mi-edit-min-qty').value, document.getElementById('mi-edit-qty-step').value);
+    if (rules.error) {return { error: rules.error };}
+    return { fields: { unit, minQty: rules.minQty, qtyStep: rules.qtyStep } };
 }
 
 // The stock fields to save, or { error }.
-function readStockFields(item) {
-    if (!document.getElementById('mi-edit-track-stock').checked) {return { trackStock: false, ...UNTRACKED_STOCK_FIELDS };}
+function readStockFields() {
+    if (!document.getElementById('mi-edit-track-stock').checked) {return { fields: { trackStock: false, ...UNTRACKED_STOCK_FIELDS } };}
     const minStockLevel = parseFloat(document.getElementById('mi-edit-min').value);
     if (!Number.isFinite(minStockLevel) || minStockLevel < 0) {return { error: 'Minimum Stock must be a number of 0 or more.' };}
-    const fields = { trackStock: true, minStockLevel, supplier: document.getElementById('mi-edit-supplier').value.trim() };
-    // stockLevel is already 0 on an untracked item, so only the unit is new.
-    if (!isStockTracked(item)) {fields.unit = document.getElementById('mi-edit-unit').value;}
-    return { fields };
+    return { fields: { trackStock: true, minStockLevel, supplier: document.getElementById('mi-edit-supplier').value.trim() } };
 }
 
 //  Promotion fields
@@ -347,6 +361,8 @@ function historyFieldSpecs(currencyCode) {
         { key: 'volatilePrice', label: 'Enter price at sale', format: v => (v === true ? 'On' : 'Off') },
         { key: 'stockLevel',    label: 'Stock',         format: v => `${v ?? 0}` },
         { key: 'unit',          label: 'Unit',          format: v => v || '(none)' },
+        { key: 'minQty',        label: 'Minimum order', format: v => `${v ?? 1}` },
+        { key: 'qtyStep',       label: 'Step',          format: v => `${v ?? 1}` },
         { key: 'minStockLevel', label: 'Minimum stock', format: v => `${v ?? 0}` },
         { key: 'supplier',      label: 'Supplier',      format: v => (v && String(v).trim()) ? String(v).trim() : '(none)' },
         { key: 'categories',    label: 'Categories',    format: fmtCategories },
@@ -393,8 +409,10 @@ async function handleSave(event) {
         showFeedback('Sell Price must be a number of 0 or more.', 'error');
         return;
     }
-    const { fields: stockFields, error: stockError } = readStockFields(item);
+    const { fields: stockFields, error: stockError } = readStockFields();
     if (stockError) {showFeedback(stockError, 'error'); return;}
+    const { fields: quantityFields, error: quantityError } = readQuantityFields();
+    if (quantityError) {showFeedback(quantityError, 'error'); return;}
 
     const { promo, error: promoError } = readPromoFromForm();
     if (promoError) {
@@ -413,7 +431,7 @@ async function handleSave(event) {
     }
 
     const volatilePrice = document.getElementById('mi-edit-volatile-price').checked;
-    const fields = { costPrice, sellPrice, volatilePrice, ...stockFields, categories, tagColor, promo };
+    const fields = { costPrice, sellPrice, volatilePrice, ...stockFields, ...quantityFields, categories, tagColor, promo };
 
     // Diff against the item's current (pre-save) values BEFORE we mutate `item`
     // below, so the history captures exactly what this save changed.
@@ -620,8 +638,8 @@ export function initManageItem(user) {
 
     buildThemeSwatches(document.getElementById('mi-edit-theme'));
 
-    // Same unit list as the Add Item form, copied so the two cannot drift apart.
-    document.getElementById('mi-edit-unit').replaceChildren(...[...document.getElementById('item-unit').options].map(o => o.cloneNode(true)));
+    attachCombobox(document.getElementById('mi-edit-unit'), () => unitGroups(allItems), {toggleLabel: 'Show units'});
+    ['mi-edit-unit', 'mi-edit-min-qty', 'mi-edit-qty-step'].forEach(id => document.getElementById(id).addEventListener('input', updateQtyRulesHint));
     document.getElementById('mi-edit-track-stock').addEventListener('change', applyTrackStockSwitch);
 
     // Attached once at boot, not on each open, so the listener does not stack.

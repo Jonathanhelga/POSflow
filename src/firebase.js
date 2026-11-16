@@ -185,6 +185,7 @@ export async function submitOrder(orderPayload, uid){
         // Read from the item inside the transaction, not from the cart, so a switch
         // made on another till while this cart was open is respected.
         const tracked = [];
+        const stocks = [];
         orderPayload.items.forEach((item, i) => {
             const snap = inventorySnaps[i];
             const label = item.name || item.id;
@@ -194,6 +195,7 @@ export async function submitOrder(orderPayload, uid){
             const data = snap.data();
             tracked[i] = isStockTracked(data);
             const currentStock = Number(data.stockLevel) || 0;
+            stocks[i] = currentStock;
             if (tracked[i] && currentStock < item.quantity) {
                 throw new Error(`Not enough stock for "${label}" (only ${currentStock} left).`);
             }
@@ -223,7 +225,7 @@ export async function submitOrder(orderPayload, uid){
         });
 
         orderPayload.items.forEach((item, i) => {
-            const updates = checkoutInventoryUpdate(item, tracked[i], serverTimestamp(), increment);
+            const updates = checkoutInventoryUpdate(item, tracked[i], stocks[i], serverTimestamp(), increment);
             if (updates) {transaction.update(inventoryRefs[i], updates);}
         });
     });

@@ -291,10 +291,13 @@ app.post('/api/orders/delete', adminDeleteLimiter, requireAuth, async (req, res)
             // stockLevel has none of these problems: it is a bare number with no rules
             // or identity attached to it. Lines sold while their item had no stock
             // tracking took nothing off, so they put nothing back.
+            // The new stock is written as an exact value rounded to 3 decimals, like
+            // checkout does, because increment(0.1) would leave values like 99.69999999999999.
             linesToRestock(items).forEach(i => {
                 if (!inventorySnaps[i].exists) return;
+                const currentStock = Number(inventorySnaps[i].data().stockLevel) || 0;
                 transaction.update(inventoryRefs[i], {
-                    stockLevel: admin.firestore.FieldValue.increment(items[i].quantity),
+                    stockLevel: Number((currentStock + items[i].quantity).toFixed(3)),
                     lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
                 });
             });

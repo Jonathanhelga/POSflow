@@ -248,6 +248,11 @@
     gap: 6px;
 }
 .mi-field--full { grid-column: 1 / -1; }
+.mi-sale-rules {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.7rem;
+}
 .mi-field__label {
     font-size: 0.72rem;
     font-weight: 600;

@@ -6,7 +6,9 @@ import { toggleModal } from './modal-handler';
 import { showToast } from "./toast";
 import { showConfirm } from './confirm_modal';
 import { buildThemeSwatches, setActiveTheme, getActiveTheme } from './themes';
-import { TYPE_PRESETS, UNTRACKED_STOCK_FIELDS } from './item_type';
+import { TYPE_PRESETS, UNTRACKED_STOCK_FIELDS, parseQuantityRules, quantityRulesHint, roundQty } from './item_type';
+import { unitGroups } from './unit_suggestions';
+import { attachCombobox } from './combobox';
 import { initSegmented } from './segmented';
 
 let currencySymbol = 'Rp';
@@ -91,9 +93,9 @@ function appendAddedRow(itemData) {
         `${count} item${count === 1 ? '' : 's'} added`;
 }
 
-// Clear only the per-item fields after a save. Type, Unit, Button Theme and Enter
-// Price at Sale stay put so a run of similar items (e.g. 20 drinks in "pcs") keeps
-// their shared choice.
+// Clear only the per-item fields after a save. Type, Unit, Minimum Order, Step, Button
+// Theme and Enter Price at Sale stay put so a run of similar items (e.g. 20 drinks in
+// "piece") keeps their shared choice.
 function resetItemFields(skuAutoCheckbox, skuInput) {
     ['item-name', 'cost-price', 'sell-price', 'item-qty', 'min-stock-level',
      'supplier-info', 'js-description'].forEach(id => {
@@ -118,6 +120,8 @@ function resetItemFields(skuAutoCheckbox, skuInput) {
 // and not read on save, so what they still hold does not matter.
 function showStockFields(tracked) {document.querySelectorAll('#js-item-create-form [data-tracked-only]').forEach(el => {el.hidden = !tracked;});}
 
+function updateQtyRulesHint() {document.getElementById('item-qty-rules-hint').textContent = quantityRulesHint(document.getElementById('item-min-qty').value, document.getElementById('item-qty-step').value, document.getElementById('item-unit').value);}
+
 export function initInventoryForm() {
     const skuAutoCheckbox = document.getElementById('sku-auto-checkbox');
     const skuInput = document.getElementById('sku');
@@ -129,13 +133,10 @@ export function initInventoryForm() {
         skuInput.value = on ? generateNextSku(allItems) : '';
     }
 
-    function applyType(type) {
-        const preset = TYPE_PRESETS[type];
-        showStockFields(preset.trackStock);
-        if (skuAutoCheckbox.checked !== preset.autoSku) {setSkuAuto(preset.autoSku);}
-    }
+    const typeControl = initSegmented(document.getElementById('js-item-type'), 'itemType', type => showStockFields(TYPE_PRESETS[type].trackStock));
 
-    const typeControl = initSegmented(document.getElementById('js-item-type'), 'itemType', applyType);
+    attachCombobox(document.getElementById('item-unit'), () => unitGroups(allItems), {toggleLabel: 'Show units'});
+    ['item-unit', 'item-min-qty', 'item-qty-step'].forEach(id => document.getElementById(id).addEventListener('input', updateQtyRulesHint));
 
     attachMoneyInput(document.getElementById('cost-price'), currentCurrency);
     attachMoneyInput(document.getElementById('sell-price'), currentCurrency);
@@ -154,12 +155,19 @@ export function initInventoryForm() {
 
         clearAddedList();
 
-        // Every session starts as a Product with a fixed price, so not counting
-        // stock or asking for the price is always a choice made on purpose.
+        // Every session starts selling one piece at a time, the same as items saved
+        // before Minimum Order and Step existed.
+        document.getElementById('item-unit').value = 'piece';
+        document.getElementById('item-min-qty').value = '1';
+        document.getElementById('item-qty-step').value = '1';
+        updateQtyRulesHint();
+
+        // Every session starts as a Product with a fixed price and an auto-generated SKU,
+        // so not counting stock, asking for the price or typing a SKU is a choice made on purpose.
         typeControl.value = 'product';
         volatileCheckbox.checked = false;
         showStockFields(true);
-        if (skuAutoCheckbox.checked) {setSkuAuto(true);}
+        setSkuAuto(true);
 
         toggleModal('item-create-modal');
     });
@@ -186,7 +194,10 @@ export function initInventoryForm() {
             { id: 'item-name', label: 'Item Name' },
             { id: 'cost-price', label: 'Cost Price' },
             { id: 'sell-price', label: 'Selling Price' },
-            ...(trackStock ? [{ id: 'item-qty', label: 'Item Quantity' }, { id: 'item-unit', label: 'Unit' }] : []),
+            { id: 'item-unit', label: 'Unit' },
+            { id: 'item-min-qty', label: 'Minimum Order' },
+            { id: 'item-qty-step', label: 'Step' },
+            ...(trackStock ? [{ id: 'item-qty', label: 'Item Quantity' }] : []),
         ];
 
         const emptyFields = requiredFields.filter(f => !document.getElementById(f.id).value.trim());
@@ -206,6 +217,9 @@ export function initInventoryForm() {
             document.getElementById(badPrice).focus();
             return;
         }
+
+        const qtyRules = parseQuantityRules(document.getElementById('item-min-qty').value, document.getElementById('item-qty-step').value);
+        if (qtyRules.error) {showToast(qtyRules.error, 'error'); document.getElementById('item-min-qty').focus(); return;}
 
         if (!skuAutoCheckbox.checked) {
             const existing = findItemBySku(skuInput.value.trim().toUpperCase());
@@ -256,9 +270,11 @@ export function initInventoryForm() {
             sellPrice: sell.value,
             trackStock,
             volatilePrice: volatileCheckbox.checked,
-            stockLevel: parseFloat(document.getElementById('item-qty').value) || 0,
-            minStockLevel: parseFloat(document.getElementById('min-stock-level').value) || 0,
-            unit: document.getElementById('item-unit').value,
+            stockLevel: roundQty(parseFloat(document.getElementById('item-qty').value) || 0),
+            minStockLevel: roundQty(parseFloat(document.getElementById('min-stock-level').value) || 0),
+            unit: document.getElementById('item-unit').value.trim(),
+            minQty: qtyRules.minQty,
+            qtyStep: qtyRules.qtyStep,
             supplier: document.getElementById('supplier-info').value.trim(),
             description: document.getElementById('js-description').value.trim(),
             ...(trackStock ? {} : UNTRACKED_STOCK_FIELDS),
