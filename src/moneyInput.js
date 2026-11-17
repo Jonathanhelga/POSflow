@@ -1,4 +1,5 @@
 import { getCurrencySeparators } from './formatCurrency';
+import { sellsBelowCost } from './item_type';
 
 function extractParts(raw, seps) {
     let digits = '';
@@ -80,4 +81,15 @@ function reformatMoneyField(input, getCurrency) {
 export function attachMoneyInput(input, getCurrency) {
     if (!input) return;
     input.addEventListener('input', () => reformatMoneyField(input, getCurrency));
+}
+
+// Shows `warning` (a yellow note) while the sell price is below the cost price, and keeps
+// it current as either box is typed in. It only warns, the form still saves.
+// Returns the check, so a form that fills the boxes from code can run it: setting .value
+// does not fire an input event.
+export function attachPriceWarning(sellInput, costInput, warning, getCurrency) {
+    const check = () => {warning.hidden = !sellsBelowCost(parseMoneyInput(sellInput.value, getCurrency()), parseMoneyInput(costInput.value, getCurrency()));};
+    sellInput.addEventListener('input', check);
+    costInput.addEventListener('input', check);
+    return check;
 }

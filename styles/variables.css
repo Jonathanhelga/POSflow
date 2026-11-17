@@ -50,12 +50,15 @@
     --clr-input-bg:    #ffffff;
     --clr-focus-ring:  #3498db;
     --clr-surface-alt: #f1f5f9;
+    --clr-button-active: #2563eb;   /* selected segment / chip, white text on it */
 
     /* — Semantic status surfaces (pale badges + feedback text) — */
     --clr-status-pos-bg: #dcfce7;   /* good-stock badge fill   */
     --clr-status-pos-fg: #166534;   /* good / success text     */
     --clr-status-neg-bg: #fee2e2;   /* alert badge fill        */
     --clr-status-neg-fg: #991b1b;   /* alert / error text      */
+    --clr-status-warn-bg: #fef3c7;  /* warning note fill       */
+    --clr-status-warn-fg: #92400e;  /* warning text            */
 }
 
 /*  DARK THEME */
@@ -105,6 +108,8 @@
     --clr-status-pos-fg: #86efac;
     --clr-status-neg-bg: #7f1d1d;
     --clr-status-neg-fg: #fca5a5;
+    --clr-status-warn-bg: #713f12;
+    --clr-status-warn-fg: #fde68a;
 }
 
 
@@ -177,6 +182,18 @@ body {
     color: var(--clr-text-secondary);
 }
 .c-qty-hint:empty { display: none; }
+
+/* Yellow note under a price and a cost when the price is below the cost.
+   Used by the Add Item form, the Add-to-order popup and Manage Items. */
+.c-price-warning {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    background-color: var(--clr-status-warn-bg);
+    color: var(--clr-status-warn-fg);
+}
 
 .c-required {
     color: var(--clr-danger);

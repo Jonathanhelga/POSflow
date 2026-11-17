@@ -80,6 +80,18 @@
 #order-item-stock,
 #order-item-unit                { color: var(--clr-text-secondary); }
 #order-items tr.selected td { background-color: var(--clr-selected);}
+/* Price and cost of a volatile item, side by side, with the below-cost note across both.
+   No row gap: each field's margin-bottom already spaces the rows.
+   min-width: 0 lets the inputs shrink below their default width so both fit on a narrow phone. */
+.c-order-prices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 var(--gap);
+}
+.c-order-prices .c-price-warning { grid-column: 1 / -1; }
+.c-order-prices .c-field { min-width: 0; }
+.c-order-prices .c-field__input { min-width: 0; }
+
 /* Tighten field spacing inside this modal */
 .order-form-content .c-field { margin-bottom: var(--gap); }
 

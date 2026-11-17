@@ -12,11 +12,13 @@ import { showToast } from './toast';
 import { showConfirm } from './confirm_modal';
 import { discountedQty, promoSplit, promoLineTotal } from './promo';
 import { isStockTracked, hasVolatilePrice, cartQuantityError, reconcileDraftLine, quantityRules, allowedQuantities, roundQty } from './item_type';
-import { attachMoneyInput, parseMoneyInput, formatMoneyInput } from './moneyInput';
+import { attachMoneyInput, attachPriceWarning, parseMoneyInput, formatMoneyInput } from './moneyInput';
 
 let orderedItems = [];
 let selectedRowIndex = -1;
 let taxRate = 0;
+// Set by initializeOrderForm, run again whenever code fills the price boxes.
+let checkPriceWarning;
 
 export function getOrderedItems(){ return orderedItems; }
 
@@ -53,7 +55,7 @@ export function openOrderItemModal(itemID) {
     document.getElementById('order-item-price').textContent = `${getCurrencySymbol(currency)} ${formatCurrency(item.sellPrice, currency)}`;
     document.getElementById('order-item-unit').textContent = item.unit ? ' ' + item.unit : '';
 
-    // A volatile item shows its price in the input instead of the Price line, and an
+    // A volatile item shows its price and cost in inputs instead of the Price line, and an
     // untracked item has no stock to show. The box goes away when both lines do.
     const priceRow = document.getElementById('order-item-price-row');
     const stockRow = document.getElementById('order-item-stock-row');
@@ -62,13 +64,22 @@ export function openOrderItemModal(itemID) {
     document.getElementById('order-item-detail').hidden = priceRow.hidden && stockRow.hidden;
 
     const priceInput = document.getElementById('js-order-price');
-    document.getElementById('js-order-price-field').hidden = !volatile;
+    document.getElementById('js-order-prices').hidden = !volatile;
     if (volatile) {
         const startPrice = matchedItem ? matchedItem.price : item.sellPrice;
         priceInput.value = formatMoneyInput(String(startPrice ?? ''), currency);
         document.getElementById('js-order-price-currency').textContent = getCurrencySymbol(currency);
         document.getElementById('js-order-price-label').textContent = `Price per ${item.unit || 'unit'}`;
     }
+
+    const costInput = document.getElementById('js-order-cost');
+    if (volatile) {
+        const startCost = matchedItem ? matchedItem.costPrice : item.costPrice;
+        costInput.value = formatMoneyInput(String(startCost ?? ''), currency);
+        document.getElementById('js-order-cost-currency').textContent = getCurrencySymbol(currency);
+        document.getElementById('js-order-cost-label').textContent = `Cost per ${item.unit || 'unit'}`;
+    }
+    checkPriceWarning();
 
     toggleModal('order-item-modal');
 
@@ -82,6 +93,8 @@ export function initializeOrderForm(){
     const form = document.getElementById('js-order-item-form');
     if(form){
         attachMoneyInput(document.getElementById('js-order-price'), currentCurrency);
+        attachMoneyInput(document.getElementById('js-order-cost'), currentCurrency);
+        checkPriceWarning = attachPriceWarning(document.getElementById('js-order-price'), document.getElementById('js-order-cost'), document.getElementById('js-order-price-warning'), currentCurrency);
         fullRender();
         orderModifier();
         updateTotals();
@@ -95,14 +108,21 @@ export function initializeOrderForm(){
             if (!item) return;
 
             let price = item.sellPrice;
+            let cost = item.costPrice;
             if (hasVolatilePrice(item)) {
                 const priceInput = document.getElementById('js-order-price');
                 const typed = parseMoneyInput(priceInput.value, currentCurrency());
                 if (!typed.valid || typed.value <= 0) {showToast('Enter a price above 0.', 'error'); priceInput.focus(); return;}
                 price = typed.value;
+                // A typed 0 is allowed (a giveaway can cost nothing), a blank is not:
+                // a silent 0 would report the whole sale as profit.
+                const costInput = document.getElementById('js-order-cost');
+                const typedCost = parseMoneyInput(costInput.value, currentCurrency());
+                if (!typedCost.valid) {showToast('Enter a cost of 0 or more.', 'error'); costInput.focus(); return;}
+                cost = typedCost.value;
             }
 
-            if (!addItemToOrder(item.id, item.itemName, price, item.costPrice, quantity)) {return;}
+            if (!addItemToOrder(item.id, item.itemName, price, cost, quantity)) {return;}
             toggleModal('order-item-modal');
         });
     }
@@ -116,9 +136,10 @@ export function addItemToOrder(itemID, itemName, itemPrice, costPrice, itemQuant
     if (error) {showToast(error, 'error'); return false;}
     const existingIndex = orderedItems.findIndex(item => item.id === itemID);
     if(existingIndex !== -1){
-        // The price is set again too, because a volatile item can be re-priced here.
+        // Price and cost are set again too, because a volatile item can be re-priced here.
         orderedItems[existingIndex].quantity = itemQuantity;
         orderedItems[existingIndex].price = itemPrice;
+        orderedItems[existingIndex].costPrice = costPrice;
     }
     else{
         orderedItems.push({id: itemID, name: itemName, price: itemPrice, costPrice: costPrice, quantity: itemQuantity, promo: itemPromo});

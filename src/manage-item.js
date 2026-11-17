@@ -1,6 +1,6 @@
 import { updateItemData, deleteInventoryItem, getCachedUserProfile, addMetaUpdateHistory, fetchMetaHistory, getCurrentCurrency as currentCurrency } from './firebase';
 import { getCurrencySymbol, formatCurrency } from './formatCurrency';
-import { attachMoneyInput, parseMoneyInput, formatMoneyInput } from './moneyInput';
+import { attachMoneyInput, attachPriceWarning, parseMoneyInput, formatMoneyInput } from './moneyInput';
 import { toggleModal } from './modal-handler';
 import { allItems, getItemsStatus, onItemsChanged, filterItems } from './search_item';
 import { createSelection } from './selection';
@@ -25,6 +25,8 @@ let selectedCategories = new Set();
 const HISTORY_PAGE = 5;
 let historyLastDoc = null;
 let historyItemId  = null;
+// Set by initManageItem, run again whenever code fills the price boxes.
+let checkPriceWarning;
 
 function buildCategoryChips() {
     const container = document.getElementById('mi-edit-categories');
@@ -158,6 +160,7 @@ function populateDetail(item) {
     // to match what typing into them produces.
     document.getElementById('mi-edit-cost').value     = item.costPrice == null ? '' : formatMoneyInput(String(item.costPrice), currentCurrency());
     document.getElementById('mi-edit-sell').value     = item.sellPrice == null ? '' : formatMoneyInput(String(item.sellPrice), currentCurrency());
+    checkPriceWarning();
     document.getElementById('mi-edit-min').value      = item.minStockLevel ?? '';
     document.getElementById('mi-edit-supplier').value = item.supplier ?? '';
     document.getElementById('mi-edit-track-stock').checked = isStockTracked(item);
@@ -358,7 +361,7 @@ function historyFieldSpecs(currencyCode) {
         { key: 'costPrice',     label: 'Cost price',    format: money },
         { key: 'sellPrice',     label: 'Sell price',    format: money },
         { key: 'trackStock',    label: 'Track stock',   format: v => (v !== false ? 'On' : 'Off') },
-        { key: 'volatilePrice', label: 'Enter price at sale', format: v => (v === true ? 'On' : 'Off') },
+        { key: 'volatilePrice', label: 'Enter price & cost at sale', format: v => (v === true ? 'On' : 'Off') },
         { key: 'stockLevel',    label: 'Stock',         format: v => `${v ?? 0}` },
         { key: 'unit',          label: 'Unit',          format: v => v || '(none)' },
         { key: 'minQty',        label: 'Minimum order', format: v => `${v ?? 1}` },
@@ -645,6 +648,7 @@ export function initManageItem(user) {
     // Attached once at boot, not on each open, so the listener does not stack.
     attachMoneyInput(document.getElementById('mi-edit-cost'), currentCurrency);
     attachMoneyInput(document.getElementById('mi-edit-sell'), currentCurrency);
+    checkPriceWarning = attachPriceWarning(document.getElementById('mi-edit-sell'), document.getElementById('mi-edit-cost'), document.getElementById('mi-price-warning'), currentCurrency);
 
     openBtn.addEventListener('click', () => {
         toggleModal('features-modal');

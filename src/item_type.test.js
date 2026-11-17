@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isStockTracked, hasVolatilePrice, cartQuantityError, reconcileDraftLine, checkoutInventoryUpdate, quantityRules, roundQty, snapQuantityDown, parseQuantityRules, quantityRulesHint } from './item_type';
+import { isStockTracked, hasVolatilePrice, sellsBelowCost, cartQuantityError, reconcileDraftLine, checkoutInventoryUpdate, quantityRules, roundQty, snapQuantityDown, parseQuantityRules, quantityRulesHint } from './item_type';
 
 const water = { id: 'w', itemName: 'Water', sellPrice: 5000, costPrice: 3000, stockLevel: 24, unit: 'pcs' };
 const haircut = { id: 'h', itemName: 'Haircut', sellPrice: 50000, costPrice: 0, stockLevel: 0, unit: '', trackStock: false };
@@ -17,6 +17,22 @@ describe('flags', () => {
     it('treats a missing volatilePrice as a fixed price', () => {
         expect(hasVolatilePrice(water)).toBe(false);
         expect(hasVolatilePrice(tuna)).toBe(true);
+    });
+});
+
+describe('sellsBelowCost', () => {
+    const money = value => ({ value, valid: true });
+    const blank = { value: 0, valid: false };
+
+    it('warns only when the sell price is strictly below the cost', () => {
+        expect(sellsBelowCost(money(50000), money(60000))).toBe(true);
+        expect(sellsBelowCost(money(60000), money(60000))).toBe(false);
+        expect(sellsBelowCost(money(70000), money(60000))).toBe(false);
+    });
+
+    it('does not warn while either box is blank', () => {
+        expect(sellsBelowCost(blank, money(60000))).toBe(false);
+        expect(sellsBelowCost(money(50000), blank)).toBe(false);
     });
 });
 
@@ -130,6 +146,16 @@ describe('reconcileDraftLine', () => {
 
     it('falls back to sellPrice when a volatile line has no usable saved price', () => {
         expect(reconcileDraftLine({ id: 't', quantity: 1 }, tuna).line.price).toBe(85000);
+    });
+
+    it('keeps the cost the cashier typed on a volatile item, including 0', () => {
+        expect(reconcileDraftLine({ id: 't', price: 92000, costPrice: 70000, quantity: 1 }, tuna).line.costPrice).toBe(70000);
+        expect(reconcileDraftLine({ id: 't', price: 92000, costPrice: 0, quantity: 1 }, tuna).line.costPrice).toBe(0);
+        expect(reconcileDraftLine({ id: 't', price: 92000, quantity: 1 }, tuna).line.costPrice).toBe(60000);
+    });
+
+    it('takes the live cost on an item with a fixed price', () => {
+        expect(reconcileDraftLine({ id: 'w', price: 5000, costPrice: 1000, quantity: 1 }, water).line.costPrice).toBe(3000);
     });
 });
 

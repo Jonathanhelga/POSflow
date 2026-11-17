@@ -1,6 +1,6 @@
 import { submitItemData, reserveNextSku, auth, getCachedUserProfile } from "./firebase";
 import { getCurrencySymbol } from './formatCurrency';
-import { attachMoneyInput, parseMoneyInput } from './moneyInput';
+import { attachMoneyInput, attachPriceWarning, parseMoneyInput } from './moneyInput';
 import { allItems } from "./search_item";
 import { toggleModal } from './modal-handler';
 import { showToast } from "./toast";
@@ -16,6 +16,9 @@ let currencySymbol = 'Rp';
 let currencyCode = 'IDR';
 
 function currentCurrency() { return currencyCode; }
+
+// Set by initInventoryForm, run again whenever code fills the price boxes.
+let checkPriceWarning;
 
 // Highest SKU-##### number in allItems, or 0; the floor for reserveNextSku's counter.
 function highestSkuSeq(items) {
@@ -101,6 +104,7 @@ function resetItemFields(skuAutoCheckbox, skuInput) {
      'supplier-info', 'js-description'].forEach(id => {
         document.getElementById(id).value = '';
     });
+    checkPriceWarning();
 
     if (skuAutoCheckbox.checked) {
         skuInput.value = generateNextSku(allItems);
@@ -145,6 +149,7 @@ export function initInventoryForm() {
 
     attachMoneyInput(document.getElementById('cost-price'), currentCurrency);
     attachMoneyInput(document.getElementById('sell-price'), currentCurrency);
+    checkPriceWarning = attachPriceWarning(document.getElementById('sell-price'), document.getElementById('cost-price'), document.getElementById('js-price-warning'), currentCurrency);
 
     const themePicker = document.getElementById('tag-color');
     const themeNameEl = document.getElementById('tag-color-name');
@@ -157,6 +162,7 @@ export function initInventoryForm() {
         currencySymbol = getCurrencySymbol(currency);
         document.getElementById('c-cost-currency').textContent = currencySymbol;
         document.getElementById('c-sell-currency').textContent = currencySymbol;
+        checkPriceWarning();
 
         clearAddedList();
 

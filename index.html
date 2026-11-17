@@ -369,11 +369,12 @@
                     <input class="c-field__input" type="text" inputmode="numeric" id="sell-price" placeholder="0" />
                   </div>
                 </div>
+                <p class="c-field c-field--full c-field--tight c-price-warning" id="js-price-warning" role="status" hidden>Selling price is below cost price.</p>
                 <div class="c-field c-field--full c-field--tight">
                   <label class="c-theme-toggle c-theme-toggle--inline">
                     <span class="c-theme-toggle__text">
-                      <span class="c-theme-toggle__label">Enter price at sale</span>
-                      <span class="c-theme-toggle__note">The cashier types the price at each sale, starting from the selling price.</span>
+                      <span class="c-theme-toggle__label">Enter price &amp; cost at sale</span>
+                      <span class="c-theme-toggle__note">The cashier types the price and cost at each sale, starting from the prices above.</span>
                     </span>
                     <span class="c-theme-toggle__switch">
                       <input type="checkbox" id="volatile-price-checkbox">
@@ -509,12 +510,22 @@
                   <h3 id="order-item-price-row">Price: <span id="order-item-price"></span></h3>
                   <h3 id="order-item-stock-row">Stock: <span id="order-item-stock"></span><span id="order-item-unit"></span></h3>
                 </div>
-                <div class="c-field" id="js-order-price-field" hidden>
-                  <label class="c-field__label" for="js-order-price" id="js-order-price-label">Price per unit</label>
-                  <div class="c-input-group">
-                    <span class="c-input-group__symbol" id="js-order-price-currency">Rp</span>
-                    <input class="c-field__input" type="text" inputmode="numeric" id="js-order-price" placeholder="Price per unit" />
+                <div class="c-order-prices" id="js-order-prices" hidden>
+                  <div class="c-field">
+                    <label class="c-field__label" for="js-order-price" id="js-order-price-label">Price per unit</label>
+                    <div class="c-input-group">
+                      <span class="c-input-group__symbol" id="js-order-price-currency">Rp</span>
+                      <input class="c-field__input" type="text" inputmode="numeric" id="js-order-price" placeholder="Price per unit" />
+                    </div>
                   </div>
+                  <div class="c-field">
+                    <label class="c-field__label" for="js-order-cost" id="js-order-cost-label">Cost per unit</label>
+                    <div class="c-input-group">
+                      <span class="c-input-group__symbol" id="js-order-cost-currency">Rp</span>
+                      <input class="c-field__input" type="text" inputmode="numeric" id="js-order-cost" placeholder="Cost per unit" />
+                    </div>
+                  </div>
+                  <p class="c-field c-price-warning" id="js-order-price-warning" role="status" hidden>Price is below cost.</p>
                 </div>
                 <div class="c-field">
                   <label class="c-field__label" for="js-order-qty">Quantity</label>
@@ -1045,8 +1056,8 @@
                       <span class="c-theme-toggle__track"><span class="c-theme-toggle__knob"></span></span>
                     </span>
                   </label>
-                  <label class="c-theme-toggle c-theme-toggle--inline mi-toggle" title="The cashier types the price at each sale, starting from Sell Price">
-                    <span class="c-theme-toggle__label">Enter Price at Sale</span>
+                  <label class="c-theme-toggle c-theme-toggle--inline mi-toggle" title="The cashier types the price and cost at each sale, starting from Cost Price and Sell Price">
+                    <span class="c-theme-toggle__label">Enter Price &amp; Cost at Sale</span>
                     <span class="c-theme-toggle__switch">
                       <input type="checkbox" id="mi-edit-volatile-price">
                       <span class="c-theme-toggle__track"><span class="c-theme-toggle__knob"></span></span>
@@ -1084,6 +1095,7 @@
                       <input type="text" inputmode="numeric" id="mi-edit-sell" class="mi-field__input" placeholder="0" />
                     </div>
                   </div>
+                  <p class="mi-field--full c-price-warning" id="mi-price-warning" role="status" hidden>Sell price is below cost price.</p>
                   <div class="mi-field" data-tracked-only>
                     <label class="mi-field__label" for="mi-edit-min">Minimum Stock</label>
                     <input type="number" id="mi-edit-min" class="mi-field__input" min="0" step="any" placeholder="0" />
@@ -1644,9 +1656,6 @@
         </div>
 
         <div id="item-grid">
-            <button class="c-item-button" id="js-item-button">
-              <span class="c-item-button__label">Hello</span>
-            </button>
         </div>
         <div id="item-grid-empty">
         </div>

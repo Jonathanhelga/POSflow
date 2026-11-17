@@ -10,6 +10,10 @@ export function isStockTracked(item) {return item?.trackStock !== false;}
 
 export function hasVolatilePrice(item) {return item?.volatilePrice === true;}
 
+// Takes two parseMoneyInput results. A blank or unreadable box never warns, because
+// there is nothing to compare yet. Equal prices do not warn either: that is no loss.
+export function sellsBelowCost(sell, cost) {return sell.valid && cost.valid && sell.value < cost.value;}
+
 // The form-only Type control. Only trackStock is saved: Made-to-order and Service
 // follow the same rules everywhere, so a stored type would be a label no code reads.
 export const TYPE_PRESETS = {
@@ -80,8 +84,8 @@ export function cartQuantityError(item, quantity) {
 
 // Rebuilds a saved cart line from the live item after a reload.
 // Returns null when the line must be dropped, otherwise { line, adjusted }.
-// Name, cost and promo always come from the live item. The price does too, except on
-// a volatile item, where the price the cashier typed is the price.
+// Name and promo always come from the live item. Price and cost do too, except on a
+// volatile item, where the price and cost the cashier typed are kept.
 // The quantity is lowered to the stock, then to a valid step, in case the owner
 // changed Minimum Order or Step while this cart was saved.
 export function reconcileDraftLine(saved, live) {
@@ -90,8 +94,10 @@ export function reconcileDraftLine(saved, live) {
     if (tracked && live.stockLevel <= 0) {return null;}
     const quantity = snapQuantityDown(tracked ? Math.min(saved.quantity, live.stockLevel) : saved.quantity, quantityRules(live));
     if (quantity === null) {return null;}
-    const keepTypedPrice = hasVolatilePrice(live) && Number.isFinite(saved.price);
-    const line = {id: live.id, name: live.itemName, price: keepTypedPrice ? saved.price : live.sellPrice, costPrice: live.costPrice, promo: live.promo ?? null, quantity};
+    const volatile = hasVolatilePrice(live);
+    const price = volatile && Number.isFinite(saved.price) ? saved.price : live.sellPrice;
+    const costPrice = volatile && Number.isFinite(saved.costPrice) ? saved.costPrice : live.costPrice;
+    const line = {id: live.id, name: live.itemName, price, costPrice, promo: live.promo ?? null, quantity};
     return {line, adjusted: quantity !== saved.quantity};
 }
 
