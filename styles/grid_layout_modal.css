@@ -1,0 +1,137 @@
+/* ═══════════════════════════════════════════════════════════════
+   BUTTON LAYOUT WINDOW (#grid-layout-modal, src/grid_layout_ui.js)
+   Slides in from the left over the Ordered Items panel with a clear backdrop,
+   so the item grid stays visible while the sliders move.
+   Below 700px it is a bottom sheet, so the grid is still visible above it.
+   ═══════════════════════════════════════════════════════════════ */
+
+#grid-layout-modal {
+    justify-content: flex-start;
+    padding: 1.3rem;
+    background-color: transparent;
+}
+
+#c-modal-grid-layout {
+    max-width: var(--modal-side-width);
+    height: 100%;
+    overflow-y: auto;
+    border: 1px solid var(--clr-border);
+    border-radius: var(--radius);
+}
+
+.c-modal--layout .c-modal__panel { animation: slideInFromLeft 0.3s ease; }
+.c-modal--layout.is-closing .c-modal__panel { animation: slideOutToLeft 0.25s ease forwards; }
+
+@keyframes slideInFromLeft {
+    from { opacity: 0; transform: translateX(-100%); }
+    to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes slideOutToLeft {
+    from { opacity: 1; transform: translateX(0); }
+    to   { opacity: 0; transform: translateX(-100%); }
+}
+
+.c-layout__subtitle {
+    margin: 2px 0 0;
+    font-size: 0.8rem;
+    color: var(--clr-text-secondary);
+}
+
+.c-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    flex: 1;
+}
+
+.c-layout__switch { gap: 16px; padding: 4px 14px; }
+.c-layout__switch .c-theme-toggle__label { font-size: 0.9rem; font-weight: 600; color: var(--clr-text-primary); }
+.c-layout__switch .c-theme-toggle__note { font-size: 0.75rem; line-height: 1.4; }
+
+.c-layout__section {
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--clr-text-secondary);
+}
+
+/* Label on the left, value on the right, slider full width under them. */
+.c-layout__row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    row-gap: 4px;
+}
+.c-layout__row[hidden] { display: none; }
+.c-layout__row .c-slider { grid-column: 1 / -1; }
+
+.c-layout__label {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--clr-text-primary);
+}
+.c-layout__value {
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.85rem;
+    color: var(--clr-text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+.c-layout__hint {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--clr-text-secondary);
+}
+
+.c-layout__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-top: 1px solid var(--clr-border);
+}
+
+.c-layout__reset {
+    padding: 9px 14px;
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+    background-color: var(--clr-input-bg);
+    color: var(--clr-text-primary);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+@media (hover: hover) {
+    .c-layout__reset:hover { border-color: var(--clr-focus-ring); }
+}
+
+.c-layout__status {
+    font-size: 0.8rem;
+    color: var(--clr-text-secondary);
+}
+.c-layout__status.is-error { color: var(--clr-danger); }
+
+/* Bottom sheet on narrow screens. */
+@media (max-width: 700px) {
+    #grid-layout-modal { align-items: flex-end; padding: 0; }
+    #c-modal-grid-layout {
+        max-width: none;
+        height: 55vh;
+        border-radius: var(--radius) var(--radius) 0 0;
+        border-bottom: none;
+    }
+    .c-modal--layout .c-modal__panel { animation: slideUpFromBottom 0.3s ease; }
+    .c-modal--layout.is-closing .c-modal__panel { animation: slideDownToBottom 0.25s ease forwards; }
+}
+@keyframes slideUpFromBottom {
+    from { transform: translateY(100%); }
+    to   { transform: translateY(0); }
+}
+@keyframes slideDownToBottom {
+    from { transform: translateY(0); }
+    to   { transform: translateY(100%); }
+}

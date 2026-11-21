@@ -3,12 +3,16 @@
    The inventory button grid shown in the main panel.
    Color themes (.btn--*) are defined in add_item_modal.css
    since they map directly to the tagColor field on each item.
+   Sizes come from the Button Layout window: applyGridLayout (src/grid_layout.js)
+   sets --btn-min-w, --btn-h, --btn-gap, --btn-radius and --img-size on #item-grid.
+   The fallbacks below are the defaults, used until the layout is applied.
    ═══════════════════════════════════════════════════════════════ */
 
 #item-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 40px;
+    /* min(..., 100%) keeps one button from overflowing a grid narrower than the minimum width. */
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--btn-min-w, 140px), 100%), 1fr));
+    gap: var(--btn-gap, 40px);
     padding: 10px;
     flex: 1;
     min-height: 0;
@@ -18,11 +22,12 @@
 
 .c-item-button {
     border: none;
-    border-radius: 10px;
+    border-radius: var(--btn-radius, 10px);
     width: 100%;
-    height: 90px;
+    height: var(--btn-h, 90px);
     text-align: center;
-    font-size: clamp(0.8rem, 2.5vw, 1.35rem);
+    font-size: var(--btn-font, clamp(0.8rem, 2.5vw, 1.35rem));
+    line-height: 1.2;
     padding: 0 5px;
     cursor: pointer;
     transition: filter 0.15s ease;
@@ -30,8 +35,23 @@
     justify-content: center;
     align-items: center;
     word-wrap: break-word;
+    overflow: hidden;
 }
 @media (hover: hover) {
     .c-item-button:hover { filter: brightness(0.50); }
 }
 .c-item-button:active { transform: scale(0.97); filter: brightness(0.20); }
+
+/* A long name is cut with an ellipsis instead of spilling out of a short button. */
+.c-item-button__label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+
+/* — Image mode —
+   The icon uses stroke="currentColor", so it takes the text color of the card's .btn--* theme.
+   A photo sits in a square box; its crop (src/item_image.js applyCrop) is drawn by .c-cropped-img in image_picker.css. */
+.c-item-button__image { display: none; }
+
+/* Image size is a maximum: when a two-line name needs the room, the picture shrinks (flex-shrink + aspect-ratio keep it square) instead of the name being cut off. */
+#item-grid.is-image-mode .c-item-button { flex-direction: column; gap: 8px; padding: 12px 8px; }
+#item-grid.is-image-mode .c-item-button__image { display: block; flex: 0 1 auto; min-height: 0; width: auto; height: calc(var(--img-size, 84px) * 0.75); aspect-ratio: 1 / 1; }
+#item-grid.is-image-mode .c-item-button__image--photo { height: var(--img-size, 84px); border-radius: 8px; overflow: hidden; }
+#item-grid.is-image-mode .c-item-button__label { flex-shrink: 0; -webkit-line-clamp: 2; line-clamp: 2; }

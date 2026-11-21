@@ -1,6 +1,7 @@
 import { fetchUserProfile } from "./firebase";
 import { initInventoryForm } from './add_item_ui';
 import { allItems, startItemsListener, initializeSearch, initSort, initGlobalBarcodeListener } from './search_item';
+import { initGridLayout, initGridLayoutPanel } from './grid_layout_ui';
 import { startOrdersListener } from './orders_store';
 import { initializeOrderForm, initSubmitOrder, setTaxRate, scanAddItem, restoreOrderFromStorage } from "./order-add_item";
 import { initProfile } from "./profile";
@@ -20,6 +21,8 @@ export async function renderLoggedInState(user) {
         startOrdersListener(user.uid);
         initializeSearch();
         initSort();
+        initGridLayout(profile.gridLayout);
+        initGridLayoutPanel(user);
         initializeOrderForm();
         initSubmitOrder();
         initProfile(user);

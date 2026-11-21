@@ -299,6 +299,9 @@
 .c-sort-bar__categories {
     display: contents;
 }
+/* "Button Layout" opener (src/grid_layout_ui.js): pushed to the right end of the sort bar. */
+.c-sort-bar__btn--layout { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.c-sort-bar__btn--layout svg { width: 16px; height: 16px; }
 
 /* — Feature Buttons (Add New Item, Other Features) — */
 .c-actions__features {

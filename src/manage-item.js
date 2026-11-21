@@ -1,4 +1,5 @@
-import { updateItemData, deleteInventoryItem, getCachedUserProfile, addMetaUpdateHistory, fetchMetaHistory, getCurrentCurrency as currentCurrency } from './firebase';
+import { updateItemData, deleteInventoryItem, getCachedUserProfile, addMetaUpdateHistory, fetchMetaHistory, getCurrentCurrency as currentCurrency, uploadItemImage, deleteItemImage } from './firebase';
+import { attachImagePicker, prepareItemImage, normalizeCrop, isDefaultCrop } from './item_image';
 import { getCurrencySymbol, formatCurrency } from './formatCurrency';
 import { attachMoneyInput, attachPriceWarning, parseMoneyInput, formatMoneyInput } from './moneyInput';
 import { toggleModal } from './modal-handler';
@@ -27,6 +28,7 @@ let historyLastDoc = null;
 let historyItemId  = null;
 // Set by initManageItem, run again whenever code fills the price boxes.
 let checkPriceWarning;
+let imagePicker;
 
 function buildCategoryChips() {
     const container = document.getElementById('mi-edit-categories');
@@ -175,6 +177,7 @@ function populateDetail(item) {
     selectedCategories = new Set(getItemCategories(item));
     buildCategoryChips();
     setActiveTheme(document.getElementById('mi-edit-theme'), item.tagColor || 'primary');
+    imagePicker.load(item.imageUrl, item.imageCrop);
 
     clearFeedback();
 
@@ -346,6 +349,12 @@ function fmtPromo(promo) {
     return `${promo.discountPct}% off, max ${promo.maxDiscountedQty}/order, ${total}, until ${formatTimestamp(promo.endsAt)}`;
 }
 
+function fmtCrop(crop) {
+    if (isDefaultCrop(crop)) {return 'Default';}
+    const { zoom, x, y } = normalizeCrop(crop);
+    return `${zoom.toFixed(2)}x, ${x}% / ${y}%`;
+}
+
 function fmtCategories(list) {
     const arr = Array.isArray(list) ? [...list] : [];
     return arr.length ? arr.sort().join(', ') : '(none)';
@@ -370,6 +379,8 @@ function historyFieldSpecs(currencyCode) {
         { key: 'supplier',      label: 'Supplier',      format: v => (v && String(v).trim()) ? String(v).trim() : '(none)' },
         { key: 'categories',    label: 'Categories',    format: fmtCategories },
         { key: 'tagColor',      label: 'Theme',         format: v => themeName(v) },
+        { key: 'imagePath',     label: 'Image',         format: v => (v ? 'Photo' : '(none)') },
+        { key: 'imageCrop',     label: 'Photo crop',    format: fmtCrop },
         { key: 'promo',         label: 'Promotion',     format: fmtPromo },
     ];
 }
@@ -395,7 +406,7 @@ async function handleSave(event) {
     if (!item) return;
 
     // parseMoneyInput reports a blank or unreadable field as invalid instead of 0.
-    // Number('') is 0, which passed the old isFinite check, so clearing the cost field
+
     // used to save a silent 0 and report the whole sale as profit in the export.
     const cost          = parseMoneyInput(document.getElementById('mi-edit-cost').value, currentCurrency());
     const sell          = parseMoneyInput(document.getElementById('mi-edit-sell').value, currentCurrency());
@@ -436,18 +447,38 @@ async function handleSave(event) {
     const volatilePrice = document.getElementById('mi-edit-volatile-price').checked;
     const fields = { costPrice, sellPrice, volatilePrice, ...stockFields, ...quantityFields, categories, tagColor, promo };
 
-    // Diff against the item's current (pre-save) values BEFORE we mutate `item`
-    // below, so the history captures exactly what this save changed.
-    const currencyCode = getCachedUserProfile()?.currency || 'IDR';
-    const changes = computeChanges(item, fields, currencyCode);
-
     const btn = document.getElementById('mi-save-btn');
     btn.disabled    = true;
     btn.textContent = 'Saving...';
 
+    // Read before the write: the items listener updates `item` in place as soon as the write lands.
+    const oldImagePath = item.imagePath ?? null;
+    const oldImageUrl = item.imageUrl ?? null;
+    const imageChange = imagePicker.change;
+    let uploaded = null;
+    let saved = false;
+
     try {
+        if (imageChange.kind === 'replace') {uploaded = await uploadItemImage(await prepareItemImage(imageChange.file));}
+        if (imageChange.kind === 'remove') {Object.assign(fields, { imageUrl: null, imagePath: null, imageCrop: null });}
+        if (uploaded) {Object.assign(fields, uploaded, { imageCrop: imagePicker.crop });}
+        // Same photo, new crop: only the crop is written.
+        if (imageChange.kind === 'keep' && oldImageUrl && imagePicker.cropChanged) {fields.imageCrop = imagePicker.crop;}
+
+        // Diff against the item's current (pre-save) values before the write, so the history captures exactly what this save changed.
+        const currencyCode = getCachedUserProfile()?.currency || 'IDR';
+        const changes = computeChanges(item, fields, currencyCode);
+        // Photo → Photo looks unchanged to computeChanges, so a replaced photo is logged here.
+        if (uploaded && oldImagePath) {changes.push({ field: 'imagePath', label: 'Image', from: 'Photo', to: 'New photo' });}
+
         const { promo: promoRules, ...rest } = fields;
         await updateItemData(item.id, { ...rest, ...promoWriteFields(promoRules) });
+        saved = true;
+
+        // The old file is removed only once the item no longer points at it.
+        if (imageChange.kind !== 'keep') {deleteItemImage(oldImagePath);}
+        // Reload the picker with what was saved, so the next save starts from "nothing changed".
+        if ('imageCrop' in fields) {imagePicker.load('imageUrl' in fields ? fields.imageUrl : oldImageUrl, fields.imageCrop);}
 
         // Re-sync the promo block so the usage readout and the Remove button
         // reflect what was just saved (a removal disables the button).
@@ -469,6 +500,8 @@ async function handleSave(event) {
         showFeedback('Item updated successfully.', 'success');
     } catch (err) {
         console.error('Item update failed:', err);
+        // Only an upload the item never got to point at is thrown away.
+        if (uploaded && !saved) {deleteItemImage(uploaded.imagePath);}
         showFeedback('Failed to update item. Please try again.', 'error');
     } finally {
         btn.disabled    = false;
@@ -640,6 +673,7 @@ export function initManageItem(user) {
     if (!openBtn) return;
 
     buildThemeSwatches(document.getElementById('mi-edit-theme'));
+    imagePicker = attachImagePicker(document.getElementById('mi-edit-image'), { onError: msg => showFeedback(msg, 'error') });
 
     attachCombobox(document.getElementById('mi-edit-unit'), () => unitGroups(allItems), {toggleLabel: 'Show units'});
     ['mi-edit-unit', 'mi-edit-min-qty', 'mi-edit-qty-step'].forEach(id => document.getElementById(id).addEventListener('input', updateQtyRulesHint));

@@ -309,6 +309,13 @@
     </template>
     <template id="item-button-template">
       <button class="c-item-button" id="js-item-button">
+        <!-- Generic product icon, shown only in image mode. Swap for item.imageUrl once items have real images. -->
+        <svg class="c-item-button__image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M21 8 12 3 3 8v8l9 5 9-5z"/>
+          <path d="m3 8 9 5 9-5"/>
+          <path d="M12 13v8"/>
+          <path d="m7.5 5.5 9 5"/>
+        </svg>
         <span class="c-item-button__label"></span>
       </button>
     </template>
@@ -412,6 +419,29 @@
                 <div class="c-field c-field--full" data-tracked-only>
                   <label class="c-field__label" for="supplier-info">Supplier Info</label>
                   <input class="c-field__input" type="text" id="supplier-info" maxlength="255" placeholder="e.g., PT. FreshGoods Supplier" />
+                </div>
+                <div class="c-field c-field--full">
+                  <span class="c-field__label" id="item-image-label">Image</span>
+                  <div class="c-image-picker" id="js-item-image" role="group" aria-labelledby="item-image-label">
+                    <div class="c-image-picker__preview" aria-label="Photo crop. Drag or use the arrow keys to move the photo.">
+                      <img class="c-image-picker__img c-cropped-img" alt="Item image preview" draggable="false" hidden />
+                      <svg class="c-image-picker__placeholder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+                    </div>
+                    <div class="c-image-picker__body">
+                      <div class="c-image-picker__actions">
+                        <button type="button" class="c-image-picker__choose">Choose Photo</button>
+                        <button type="button" class="c-image-picker__remove" hidden>Remove</button>
+                      </div>
+                      <div class="c-image-picker__crop" hidden>
+                        <span class="c-image-picker__zoom-label">Zoom</span>
+                        <output class="c-image-picker__zoom-value">1.00x</output>
+                        <input type="range" class="c-slider c-image-picker__zoom" aria-label="Photo zoom" />
+                        <button type="button" class="c-image-picker__center">Center</button>
+                      </div>
+                      <p class="c-image-picker__hint">Drag the photo to choose what shows. Item buttons show photos when Show images is on in Button Layout.</p>
+                    </div>
+                    <input type="file" class="c-image-picker__input" accept="image/*" hidden />
+                  </div>
                 </div>
                 <div class="c-field c-field--full">
                   <span class="c-field__label" id="tag-color-label">Button Theme</span>
@@ -1108,6 +1138,29 @@
                     <span class="mi-field__label">Categories</span>
                     <div id="mi-edit-categories" class="mi-chip-row"></div>
                   </div>
+                  <div class="mi-field mi-field--full">
+                    <span class="mi-field__label" id="mi-edit-image-label">Image</span>
+                    <div class="c-image-picker" id="mi-edit-image" role="group" aria-labelledby="mi-edit-image-label">
+                      <div class="c-image-picker__preview" aria-label="Photo crop. Drag or use the arrow keys to move the photo.">
+                        <img class="c-image-picker__img c-cropped-img" alt="Item image preview" draggable="false" hidden />
+                        <svg class="c-image-picker__placeholder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+                      </div>
+                      <div class="c-image-picker__body">
+                        <div class="c-image-picker__actions">
+                          <button type="button" class="c-image-picker__choose">Choose Photo</button>
+                          <button type="button" class="c-image-picker__remove" hidden>Remove</button>
+                        </div>
+                        <div class="c-image-picker__crop" hidden>
+                          <span class="c-image-picker__zoom-label">Zoom</span>
+                          <output class="c-image-picker__zoom-value">1.00x</output>
+                          <input type="range" class="c-slider c-image-picker__zoom" aria-label="Photo zoom" />
+                          <button type="button" class="c-image-picker__center">Center</button>
+                        </div>
+                        <p class="c-image-picker__hint">Drag the photo to choose what shows. Saved when you press Save Changes.</p>
+                      </div>
+                      <input type="file" class="c-image-picker__input" accept="image/*" hidden />
+                    </div>
+                  </div>
                   <div class="mi-field">
                     <span class="mi-field__label">Button Theme</span>
                     <div id="mi-edit-theme" class="c-swatches"></div>
@@ -1236,6 +1289,73 @@
             </div>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Button Layout: sliders that restyle #item-grid live (src/grid_layout_ui.js).
+         Slides in from the left with a clear backdrop, so the grid stays visible while you drag. -->
+    <div id="grid-layout-modal" class="c-modal c-modal--layout is-hidden">
+      <div class="c-modal__panel" id="c-modal-grid-layout" role="dialog" aria-labelledby="grid-layout-title">
+        <header class="c-modal__header">
+          <div>
+            <h2 class="c-modal__title" id="grid-layout-title">Button Layout</h2>
+            <p class="c-layout__subtitle">The item grid changes as you drag.</p>
+          </div>
+          <button type="button" class="c-modal__close" aria-label="Close" data-modal-close="grid-layout-modal">&times;</button>
+        </header>
+
+        <div class="c-modal__body c-layout">
+          <label class="c-theme-toggle c-theme-toggle--inline c-layout__switch">
+            <span class="c-theme-toggle__text">
+              <span class="c-theme-toggle__label">Show images</span>
+              <span class="c-theme-toggle__note">Text buttons and image buttons each keep their own sizes.</span>
+            </span>
+            <span class="c-theme-toggle__switch">
+              <input type="checkbox" id="js-layout-show-images">
+              <span class="c-theme-toggle__track"><span class="c-theme-toggle__knob"></span></span>
+            </span>
+          </label>
+
+          <p class="c-layout__section" id="js-layout-set-name">Text buttons</p>
+
+          <div class="c-layout__row" data-layout-row="minWidth">
+            <label class="c-layout__label" for="js-layout-min-width">Button width</label>
+            <output class="c-layout__value" for="js-layout-min-width"></output>
+            <input type="range" class="c-slider" id="js-layout-min-width" data-layout-key="minWidth">
+            <p class="c-layout__hint">The smallest a button can be. Buttons stretch so each row fills the grid.</p>
+          </div>
+          <div class="c-layout__row" data-layout-row="height">
+            <label class="c-layout__label" for="js-layout-height">Button height</label>
+            <output class="c-layout__value" for="js-layout-height"></output>
+            <input type="range" class="c-slider" id="js-layout-height" data-layout-key="height">
+          </div>
+          <div class="c-layout__row" data-layout-row="fontSize">
+            <label class="c-layout__label" for="js-layout-font-size">Text size</label>
+            <output class="c-layout__value" for="js-layout-font-size"></output>
+            <input type="range" class="c-slider" id="js-layout-font-size" data-layout-key="fontSize">
+          </div>
+          <p class="c-layout__hint" id="js-layout-image-hint">Turn on Show images to set the picture size.</p>
+          <div class="c-layout__row" data-layout-row="imageSize" hidden>
+            <label class="c-layout__label" for="js-layout-image-size">Image size</label>
+            <output class="c-layout__value" for="js-layout-image-size"></output>
+            <input type="range" class="c-slider" id="js-layout-image-size" data-layout-key="imageSize">
+          </div>
+          <div class="c-layout__row" data-layout-row="gap">
+            <label class="c-layout__label" for="js-layout-gap">Gap between buttons</label>
+            <output class="c-layout__value" for="js-layout-gap"></output>
+            <input type="range" class="c-slider" id="js-layout-gap" data-layout-key="gap">
+          </div>
+          <div class="c-layout__row" data-layout-row="radius">
+            <label class="c-layout__label" for="js-layout-radius">Corner radius</label>
+            <output class="c-layout__value" for="js-layout-radius"></output>
+            <input type="range" class="c-slider" id="js-layout-radius" data-layout-key="radius">
+          </div>
+        </div>
+
+        <footer class="c-modal__footer c-layout__footer">
+          <button type="button" class="c-layout__reset" id="js-layout-reset">Reset to default</button>
+          <span class="c-layout__status" id="js-layout-status" role="status"></span>
+        </footer>
       </div>
     </div>
 
@@ -1653,6 +1773,10 @@
           <button type="button" class="c-sort-bar__btn" data-sort="stock">Stock ↑</button>
           <span class="c-sort-bar__divider" id="js-sort-bar-divider" hidden></span>
           <div class="c-sort-bar__categories" id="js-category-filters"></div>
+          <button type="button" id="js-grid-layout-open" class="c-sort-bar__btn c-sort-bar__btn--layout">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+            Button Layout
+          </button>
         </div>
 
         <div id="item-grid">

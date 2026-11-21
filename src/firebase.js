@@ -266,6 +266,12 @@ export async function saveCategories(categories, uid) {
     if (cachedUserProfile) cachedUserProfile.categories = categories;
 }
 
+// The Button Layout window's settings (src/grid_layout.js), per account so every device gets them.
+export async function saveGridLayout(uid, gridLayout) {
+    await updateDoc(doc(db, "users", uid), { gridLayout });
+    if (cachedUserProfile) {cachedUserProfile.gridLayout = gridLayout;}
+}
+
 export async function fetchCustomers(uid) {
     const q = query(
         collection(db, "customers"),
@@ -343,6 +349,32 @@ export async function updateItemData(itemId, fields) {
         ...fields,
         lastUpdated: serverTimestamp(),
     });
+}
+
+// Item photos live in Firebase Storage under itemImages/{uid}/, and the item keeps imageUrl (to show) and imagePath (to delete).
+// They go through the backend, not the Firebase Storage web SDK: some networks block firebasestorage.googleapis.com,
+// which that SDK and its download URLs use. The backend writes through storage.googleapis.com, and imageUrl points there too.
+async function postItemImage(path, headers, body) {
+    const idToken = await auth.currentUser.getIdToken();
+    let response;
+    try {response = await fetch(`${SERVER_URL}${path}`, { method: 'POST', headers: { ...headers, Authorization: `Bearer ${idToken}` }, body });}
+    catch {throw new Error('Could not reach the server. Check your connection and try again.');}
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {throw new Error(data.error || `Image request failed with status ${response.status}`);}
+    return data;
+}
+
+// Returns { imageUrl, imagePath } for the saved file.
+export async function uploadItemImage(blob) {
+    const { imageUrl, imagePath } = await postItemImage('/api/item-image', { 'Content-Type': blob.type }, blob);
+    return { imageUrl, imagePath };
+}
+
+// Best effort: a file left behind only costs storage, so a failure is logged instead of failing the save around it.
+export async function deleteItemImage(imagePath) {
+    if (!imagePath) {return;}
+    try {await postItemImage('/api/item-image/delete', { 'Content-Type': 'application/json' }, JSON.stringify({ imagePath }));}
+    catch (err) {console.error('Failed to delete item image:', err);}
 }
 
 // Deletes run server-side (see server/server.js) because firestore.rules cannot

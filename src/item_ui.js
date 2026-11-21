@@ -1,4 +1,5 @@
 import { openOrderItemModal } from "./order-add_item";
+import { applyCrop } from "./item_image";
 
 export function createItemButton(container, item){
     let template = document.getElementById('item-button-template');
@@ -12,6 +13,22 @@ export function createItemButton(container, item){
 
     const label = clone.querySelector('.c-item-button__label');
     label.textContent = item.itemName;
+
+    // An item with a photo shows it, with its own crop, instead of the generic icon.
+    // loading="lazy" plus display: none in text mode means it is only downloaded once image mode is on.
+    if (item.imageUrl) {
+        const box = document.createElement('span');
+        box.className = 'c-item-button__image c-item-button__image--photo';
+        const photo = document.createElement('img');
+        photo.className = 'c-cropped-img';
+        photo.src = item.imageUrl;
+        photo.alt = '';
+        photo.loading = 'lazy';
+        photo.decoding = 'async';
+        applyCrop(photo, item.imageCrop);
+        box.appendChild(photo);
+        clone.querySelector('.c-item-button__image').replaceWith(box);
+    }
     button.addEventListener('click', () => { 
         const buttonID = button.getAttribute('data-id');
         openOrderItemModal(buttonID);

@@ -1,4 +1,5 @@
-import { submitItemData, reserveNextSku, auth, getCachedUserProfile } from "./firebase";
+import { submitItemData, reserveNextSku, auth, getCachedUserProfile, uploadItemImage, deleteItemImage } from "./firebase";
+import { attachImagePicker, prepareItemImage } from './item_image';
 import { getCurrencySymbol } from './formatCurrency';
 import { attachMoneyInput, attachPriceWarning, parseMoneyInput } from './moneyInput';
 import { allItems } from "./search_item";
@@ -19,6 +20,7 @@ function currentCurrency() { return currencyCode; }
 
 // Set by initInventoryForm, run again whenever code fills the price boxes.
 let checkPriceWarning;
+let imagePicker;
 
 // Highest SKU-##### number in allItems, or 0; the floor for reserveNextSku's counter.
 function highestSkuSeq(items) {
@@ -105,6 +107,7 @@ function resetItemFields(skuAutoCheckbox, skuInput) {
         document.getElementById(id).value = '';
     });
     checkPriceWarning();
+    imagePicker.load(null);
 
     if (skuAutoCheckbox.checked) {
         skuInput.value = generateNextSku(allItems);
@@ -156,6 +159,8 @@ export function initInventoryForm() {
     buildThemeSwatches(themePicker, themeNameEl);
     setActiveTheme(themePicker, 'primary', themeNameEl);
 
+    imagePicker = attachImagePicker(document.getElementById('js-item-image'), { onError: msg => showToast(msg, 'error') });
+
     document.getElementById('js-item-create-open').addEventListener('click', () => {
         const currency = getCachedUserProfile()?.currency || 'IDR';
         currencyCode = currency;
@@ -179,6 +184,7 @@ export function initInventoryForm() {
         volatileCheckbox.checked = false;
         showStockFields(true);
         setSkuAuto(true);
+        imagePicker.load(null);
 
         toggleModal('item-create-modal');
     });
@@ -259,40 +265,37 @@ export function initInventoryForm() {
         submitBtn.disabled = true;
         submitBtn.textContent = "Saving Item...";
 
-        // Auto-SKU reserves the real number now so two concurrent adds never share one.
-        let sku = document.getElementById('sku').value.trim().toUpperCase();
-        if (skuAutoCheckbox.checked) {
-            try {
-                sku = await reserveNextSku(user.uid, highestSkuSeq(allItems));
-            } catch (err) {
-                console.error("Failed to reserve SKU:", err);
-                showToast(`Failed to save: ${err.message}`, 'error');
-                submitBtn.disabled = false;
-                submitBtn.textContent = originalText;
-                return;
-            }
-        }
-
-        const formData = {
-            tagColor: getActiveTheme(themePicker),
-            sku,
-            itemName: document.getElementById('item-name').value.trim(),
-            costPrice: cost.value,
-            sellPrice: sell.value,
-            trackStock,
-            volatilePrice: volatileCheckbox.checked,
-            stockLevel: roundQty(parseFloat(document.getElementById('item-qty').value) || 0),
-            minStockLevel: roundQty(parseFloat(document.getElementById('min-stock-level').value) || 0),
-            unit: document.getElementById('item-unit').value.trim(),
-            minQty: qtyRules.minQty,
-            qtyStep: qtyRules.qtyStep,
-            supplier: document.getElementById('supplier-info').value.trim(),
-            description: document.getElementById('js-description').value.trim(),
-            ...(trackStock ? {} : UNTRACKED_STOCK_FIELDS),
-        };
-
+        // The photo goes up before the SKU is reserved, so a failed upload does not use up a SKU number.
+        let image = null;
+        let saved = false;
         try {
+            const { file } = imagePicker.change;
+            if (file) {image = await uploadItemImage(await prepareItemImage(file));}
+
+            // Auto-SKU reserves the real number now so two concurrent adds never share one.
+            const sku = skuAutoCheckbox.checked ? await reserveNextSku(user.uid, highestSkuSeq(allItems)) : skuInput.value.trim().toUpperCase();
+
+            const formData = {
+                tagColor: getActiveTheme(themePicker),
+                sku,
+                itemName: document.getElementById('item-name').value.trim(),
+                costPrice: cost.value,
+                sellPrice: sell.value,
+                trackStock,
+                volatilePrice: volatileCheckbox.checked,
+                stockLevel: roundQty(parseFloat(document.getElementById('item-qty').value) || 0),
+                minStockLevel: roundQty(parseFloat(document.getElementById('min-stock-level').value) || 0),
+                unit: document.getElementById('item-unit').value.trim(),
+                minQty: qtyRules.minQty,
+                qtyStep: qtyRules.qtyStep,
+                supplier: document.getElementById('supplier-info').value.trim(),
+                description: document.getElementById('js-description').value.trim(),
+                ...(trackStock ? {} : UNTRACKED_STOCK_FIELDS),
+                ...(image ? { ...image, imageCrop: imagePicker.crop } : {}),
+            };
+
             const itemData = await submitItemData(formData, user.uid);
+            saved = true;
             showToast('Inventory updated successfully.');
 
             // Rapid-add: keep the modal open, log the item, and clear only the
@@ -302,6 +305,8 @@ export function initInventoryForm() {
             resetItemFields(skuAutoCheckbox, skuInput);
         } catch (err) {
             console.error("Submission Error:", err);
+            // Only an upload no saved item points at is thrown away.
+            if (image && !saved) {deleteItemImage(image.imagePath);}
             showToast(`Failed to save: ${err.message}`, 'error');
         } finally {
             submitBtn.disabled = false;

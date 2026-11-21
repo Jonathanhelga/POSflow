@@ -6,6 +6,10 @@ const admin = require('firebase-admin');
 const { sendOTP } = require('./emailServices');
 const { hasAdminPin, setAdminPin, verifyAdminPin } = require('./adminPinService');
 const { linesToRestock } = require('./orderRestock');
+const { MAX_IMAGE_BYTES, imageTypeFromBytes, newImagePath, publicImageUrl, isOwnedImagePath } = require('./itemImage');
+
+// Same bucket as storageBucket in src/firebase.js.
+const STORAGE_BUCKET = 'minipos-d9d92.firebasestorage.app';
 
 const keyPath = path.join(__dirname, 'serviceAccountKey.json');
 if (fs.existsSync(keyPath)) {
@@ -15,6 +19,7 @@ if (fs.existsSync(keyPath)) {
 }
 const db = admin.firestore();
 const otpsCol = db.collection('otps');
+const imageBucket = admin.storage().bucket(STORAGE_BUCKET);
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -238,6 +243,45 @@ app.get('/api/server-time', serverTimeLimiter, (_req, res) => {
     res.status(200).json({ now: Date.now() });
 });
 
+// Item photos (see server/itemImage.js for why they go through the server).
+// Counted per account, not per IP, so one busy shop cannot use up the limit for a shared network.
+const itemImageLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 120,
+    keyGenerator: (req) => req.uid,
+    message: { error: "Too many image changes. Please try again in 15 minutes." },
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
+// Body: the raw image bytes the browser produced in prepareItemImage (src/item_image.js).
+// Only this file is made public, by its random name; the bucket stays private and cannot be listed.
+app.post('/api/item-image', requireAuth, itemImageLimiter, express.raw({ type: ['image/webp', 'image/jpeg'], limit: MAX_IMAGE_BYTES }), async (req, res) => {
+    const type = imageTypeFromBytes(req.body);
+    if (!type) { return res.status(400).json({ error: "Upload a WebP or JPEG image" }); }
+    const imagePath = newImagePath(req.uid, type);
+    try {
+        // Every upload gets a new name, so browsers can cache it for good.
+        await imageBucket.file(imagePath).save(req.body, { resumable: false, public: true, contentType: type, metadata: { cacheControl: 'public, max-age=31536000, immutable' } });
+        res.status(201).json({ imagePath, imageUrl: publicImageUrl(STORAGE_BUCKET, imagePath) });
+    } catch (error) {
+        console.error("Failed to save item image:", error);
+        res.status(500).json({ error: "Failed to save image" });
+    }
+});
+
+app.post('/api/item-image/delete', requireAuth, itemImageLimiter, async (req, res) => {
+    const { imagePath } = req.body ?? {};
+    if (!isOwnedImagePath(imagePath, req.uid)) { return res.status(400).json({ error: "Not one of your images" }); }
+    try {
+        await imageBucket.file(imagePath).delete({ ignoreNotFound: true });
+        res.status(200).json({ message: "Image deleted" });
+    } catch (error) {
+        console.error("Failed to delete item image:", error);
+        res.status(500).json({ error: "Failed to delete image" });
+    }
+});
+
 app.post('/api/inventory/delete', adminDeleteLimiter, requireAuth, async (req, res) => {
     const { itemId, pin} = req.body;
     if(!itemId || typeof itemId !== 'string'){ return res.status(400).json({ error: "An item id is required" }); }
@@ -248,7 +292,14 @@ app.post('/api/inventory/delete', adminDeleteLimiter, requireAuth, async (req, r
         const snap = await ref.get();
         if(!snap.exists || snap.data().ownerId !== req.uid){ return res.status(404).json({ error: "Item not found" }); }
         
+        const { imagePath } = snap.data();
         await db.recursiveDelete(ref);
+
+        // Best effort: the item is already gone, and a leftover photo only costs storage.
+        if (isOwnedImagePath(imagePath, req.uid)) {
+            try {await imageBucket.file(imagePath).delete({ ignoreNotFound: true });}
+            catch (err) {console.error("Failed to delete item image:", err);}
+        }
         res.status(200).json({ message: "Item deleted" });
     } catch (error) {
         console.error("Failed to delete inventory item:", error);
