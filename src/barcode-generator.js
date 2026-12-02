@@ -1,5 +1,4 @@
-import JsBarcode from 'jsbarcode';
-import html2canvas from 'html2canvas';
+import { loadJsBarcode, loadHtml2canvas } from './lazy_lib';
 import { getCurrentCurrency as currentCurrency } from './firebase';
 import { allItems, getItemsStatus, onItemsChanged, filterItems } from './search_item';
 import { toggleModal } from './modal-handler';
@@ -111,7 +110,7 @@ function selectItem(item) {
     document.getElementById('bg-save-btn').disabled = false;
 }
 
-function updatePreview() {
+async function updatePreview() {
     const item = selection.get();
     if (!item) return;
 
@@ -150,6 +149,16 @@ function updatePreview() {
     const canvasEl = document.getElementById('bg-barcode-canvas');
     const sku   = (item.sku ?? '').trim();
     if (sku) {
+        // The canvas may be replaced by a newer preview while the library loads. Drawing on a detached canvas is harmless.
+        const showError = (text, extraClass) => {
+            const errMsg = document.createElement('p');
+            errMsg.className = `bg-empty ${extraClass}`;
+            errMsg.textContent = text;
+            canvasEl.replaceWith(errMsg);
+        };
+        let JsBarcode;
+        try {JsBarcode = await loadJsBarcode();}
+        catch {showError('Could not load the barcode library. Check your connection.', 'bg-empty--error'); return;}
         try {
             JsBarcode(canvasEl, sku, {
                 height: 110,
@@ -159,10 +168,7 @@ function updatePreview() {
                 background: 'transparent',
             });
         } catch {
-            const errMsg = document.createElement('p');
-            errMsg.className = 'bg-empty bg-empty--error';
-            errMsg.textContent = 'Invalid SKU for barcode';
-            canvasEl.replaceWith(errMsg);
+            showError('Invalid SKU for barcode', 'bg-empty--error');
         }
     } else {
         const noSkuMsg = document.createElement('p');
@@ -187,6 +193,7 @@ async function saveDesign() {
 
     try {
         // Capture the preview card as a high-res PNG (scale 3 = 3× pixel density)
+        const html2canvas = await loadHtml2canvas();
         const canvas = await html2canvas(previewEl, {
             scale: 3,
             useCORS: true,
@@ -224,6 +231,7 @@ function openBarcodeGenerator(user) {
     document.getElementById('bg-img-filename').textContent = '';
     clearPreview();
     refreshItemList();
+    loadJsBarcode().catch(() => {});
 }
 
 function clearPreview() {

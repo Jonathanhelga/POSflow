@@ -1,4 +1,4 @@
-import Chart from 'chart.js/auto'
+import { loadChart } from './lazy_lib';
 import { toggleModal } from './modal-handler';
 import { getCurrentCurrency as currentCurrency } from './firebase';
 import { formatCurrency, getCurrencySymbol } from './formatCurrency';
@@ -9,6 +9,7 @@ import { allOrders, onOrdersChanged } from './orders_store';
 // The From/To range being viewed, or null when a chip (Today, Last 7 days...) is active.
 let customRange = null;
 let chartInstance = null;
+let chartRenderId = 0;
 let topItemsSortKey = 'revenue';
 let topItemsSortDir = 'desc';
 let topItemsRows = [];
@@ -47,6 +48,7 @@ function setupToolBar(){
         }
         toggleModal('sales-insights-modal');
         toggleModal('features-modal');
+        loadChart().catch(() => {});
         redrawCurrentRange();
     });
     const chips = document.querySelectorAll('.c-chip');
@@ -215,9 +217,11 @@ function bucketRevenueByDay(filtered_orders, startDate, endDate){
     return { labels: [...buckets.keys()], values: [...buckets.values()] };
 }
 
-function renderChart(filtered_orders, startDate, endDate){
+async function renderChart(filtered_orders, startDate, endDate){
     const canvas = document.getElementById('charts-design');
     const emptyState = document.getElementById('js-sales-chart-empty');
+    // Chart.js downloads on first use, so a newer call can start while this one waits. Only the newest call may draw.
+    const renderId = ++chartRenderId;
 
     if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
 
@@ -230,6 +234,11 @@ function renderChart(filtered_orders, startDate, endDate){
     emptyState.hidden = true;
 
     const { labels, values } = bucketRevenueByDay(filtered_orders, startDate, endDate);
+
+    let Chart;
+    try {Chart = await loadChart();}
+    catch {showToast('Could not load the chart. Check your connection and try again.', 'error'); return;}
+    if (renderId !== chartRenderId) {return;}
 
     chartInstance = new Chart(canvas, {
         type: 'bar',
