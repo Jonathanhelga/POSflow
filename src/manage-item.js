@@ -52,7 +52,7 @@ function buildCategoryChips() {
     if (names.length === 0) {
         const hint = document.createElement('span');
         hint.className = 'mi-chip-empty';
-        hint.textContent = 'No categories yet — add some in Manage Categories.';
+        hint.textContent = 'No categories yet — add some in Categories.';
         container.appendChild(hint);
     }
 }

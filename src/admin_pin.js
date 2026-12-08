@@ -103,7 +103,7 @@ function updateStepIndicator(panelId) {
 }
 
 function updateFeaturesButtonLabel() {
-    document.getElementById('admin-pin-open').textContent = hasPinConfigured ? 'Change Admin PIN' : 'Set up Admin PIN';
+    document.querySelector('#admin-pin-open .c-tile__name').textContent = hasPinConfigured ? 'Change Admin PIN' : 'Set up Admin PIN';
 }
 
 function openSetupFlow() {
