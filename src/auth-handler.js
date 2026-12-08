@@ -66,27 +66,27 @@ function resetSignUpForm() {
     if (msg) msg.textContent = '';
 }
 
+function startResendCountdown(buttonVerification) {
+    let seconds = 60;
+    buttonVerification.disabled = true;
+    buttonVerification.textContent = `Resend in ${seconds}s`;
+    const interval = setInterval(() => {
+        seconds--;
+        if (seconds <= 0) {
+            clearInterval(interval);
+            buttonVerification.classList.add('is-active');
+            buttonVerification.disabled = false;
+            buttonVerification.textContent = 'Resend Code';
+        } else {
+            buttonVerification.textContent = `Resend in ${seconds}s`;
+        }
+    }, 1000);
+}
+
 function ifButtonIsClicked(){
     const buttonVerification = document.getElementById('js-email-verify');
     const buttonSignUp = document.getElementById('js-signup-submit');
     const buttonSignUpText = buttonSignUp.textContent;
-
-    function startResendCountdown() {
-        let seconds = 60;
-        buttonVerification.disabled = true;
-        buttonVerification.textContent = `Resend in ${seconds}s`;
-        const interval = setInterval(() => {
-            seconds--;
-            if (seconds <= 0) {
-                clearInterval(interval);
-                buttonVerification.classList.add('is-active');
-                buttonVerification.disabled = false;
-                buttonVerification.textContent = 'Resend Code';
-            } else {
-                buttonVerification.textContent = `Resend in ${seconds}s`;
-            }
-        }, 1000);
-    }
 
     document.getElementById('signUp-form').addEventListener('submit', async function(e){
         e.preventDefault();
@@ -120,7 +120,7 @@ function ifButtonIsClicked(){
                 buttonVerification.classList.remove('is-active');
                 buttonSignUp.disabled = true;
                 showMessage(buttonVerification, 'Code sent! Check your inbox.', 'success');
-                startResendCountdown();
+                startResendCountdown(buttonVerification);
             } else {
                 showMessage(buttonVerification, data.error || 'Failed to send verification code.');
                 buttonVerification.disabled = false;

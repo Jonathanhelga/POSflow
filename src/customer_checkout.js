@@ -55,7 +55,6 @@ function resetPaymentMethod() {
 }
 
 export function closeCustomerCheckout() {
-    // document.querySelector(`[data-modal-close="${MODAL_ID}"]`)?.click();
     toggleModal(MODAL_ID);
 }
 
