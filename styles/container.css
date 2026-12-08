@@ -28,6 +28,9 @@
     z-index: 10;
 }
 
+/* Keeps long prices visible on a vertical iPad. Phones use styles/phone_layout.css. */
+@media (min-width: 700px) { .l-sidebar { min-width: 290px; } }
+
 /* Order table area — scrollable */
 .l-sidebar__top {
     flex: 1;
@@ -133,7 +136,10 @@
 
 .c-table td:first-child { word-break: break-word; }
 
-.l-sidebar__top .c-table { table-layout: fixed; }
+/* Not table-layout: fixed, which cuts a long price. The widths below are only preferred widths:
+   a column grows to fit its number, and the item name wraps to make room. */
+.l-sidebar__top .c-table th:not(:first-child),
+.l-sidebar__top .c-table td:not(:first-child) { white-space: nowrap; }
 
 .l-sidebar__top .c-table th,
 .l-sidebar__top .c-table td { padding-inline: 0.4rem; }
@@ -162,8 +168,17 @@
 }
 
 .l-sidebar__top .c-table thead th {
+    font-size: 0.85rem;
     background-color: var(--clr-bg-surface);
     border-bottom: 1px solid var(--clr-border);
+}
+
+/* iPad: smaller text leaves room for the item name next to a long price. */
+@media (max-width: 1100px) {
+    .l-sidebar__top .c-table tbody td { font-size: 0.875rem; }
+    .l-sidebar__top .c-table thead th { font-size: 0.75rem; }
+    .l-sidebar__top .c-table th,
+    .l-sidebar__top .c-table td { padding-inline: 0.25rem; }
 }
 
 .l-sidebar__top .c-table tbody tr.c-table__row--group-end td {

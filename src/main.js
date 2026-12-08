@@ -21,6 +21,7 @@ import '../styles/customer_checkout_modal.css';
 import '../styles/confirm-modal.css';
 import '../styles/admin_pin_modal.css';
 import '../styles/landing.css';
+import '../styles/phone_layout.css';
 import { auth } from "./firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { switchView, eventDelegation } from "./control_wizard";

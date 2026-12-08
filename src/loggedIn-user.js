@@ -7,6 +7,7 @@ import { initializeOrderForm, initSubmitOrder, setTaxRate, scanAddItem, restoreO
 import { initProfile } from "./profile";
 import { switchView } from "./control_wizard";
 import { showToast } from "./toast";
+import { initSegmented } from './segmented';
 
 export async function renderLoggedInState(user) {
     const profile = await fetchUserProfile(user.uid);
@@ -26,6 +27,7 @@ export async function renderLoggedInState(user) {
         initializeOrderForm();
         initSubmitOrder();
         initProfile(user);
+        initSegmented(document.getElementById('js-phone-switch'), 'view', view => document.getElementById('pos-app').classList.toggle('is-order-view', view === 'order'));
         initGlobalBarcodeListener((sku) => {
             const item = allItems.find(i => i.sku === sku);
             if (item) scanAddItem(item.id);

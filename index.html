@@ -466,7 +466,7 @@
         <div class="c-modal__panel" id="c-modal-manage-categories">
           <header class="c-modal__header">
             <div>
-              <h2 class="c-modal__title">Manage Categories</h2>
+              <h2 class="c-modal__title">Categories</h2>
             </div>
             <button type="button" class="c-modal__close" aria-label="Close" data-modal-close="manage-categories-modal">&times;</button>
           </header>
@@ -490,31 +490,63 @@
         </div>
     </div>
 
-    <div id="features-modal" class="c-modal c-modal--side is-hidden">
+    <div id="features-modal" class="c-modal c-modal--center is-hidden">
         <div class="c-modal__panel" id="c-modal-features">
           <header class="c-modal__header">
             <h2 class="c-modal__title">Features</h2>
             <button type="button" class="c-modal__close" aria-label="Close" data-modal-close="features-modal">&times;</button>
           </header>
-          <div class="c-modal__body">
-            <label class="c-theme-toggle" id="js-theme-toggle-app">
-              <span class="c-theme-toggle__label">Dark Mode</span> 
-              <span class="c-theme-toggle__switch">
-                <input type="checkbox">
-                <span class="c-theme-toggle__track">
-                  <span class="c-theme-toggle__knob"></span>
-                </span>
-              </span>
-            </label>
-            <div class="c-actions c-actions--stack">
-              <button id="manage-categories-open" class="btn" type="button">Build Categories</button>
-              <button id="manage-item-open" class="btn" type="button">Manage Items</button>
-              <button id="inventory-update-open" class="btn" type="button">Update Inventory</button>
-              <button id="barcode-generator-open" class="btn" type="button">Generate Barcode</button>
-              <button id="sales-insights-open" class="btn" type="button">Sales Insights</button> 
-              <button id="admin-pin-open" class="btn" type="button">Set up Admin PIN</button>
-              <button id="export-data-open" class="btn" type="button">Export Data</button>
-            </div>
+          <div class="c-modal__body c-launcher">
+            <section class="c-launcher__group" aria-labelledby="features-inventory-title">
+              <h3 class="c-launcher__title" id="features-inventory-title">Inventory</h3>
+              <div class="c-launcher__tiles">
+                <button id="manage-item-open" class="c-tile" type="button">
+                  <svg class="c-tile__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+                  <span class="c-tile__name">Manage Items</span>
+                  <span class="c-tile__desc">Edit names, prices and photos</span>
+                </button>
+                <button id="inventory-update-open" class="c-tile" type="button">
+                  <svg class="c-tile__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg>
+                  <span class="c-tile__name">Update Stock</span>
+                  <span class="c-tile__desc">Change how many you have</span>
+                </button>
+                <button id="manage-categories-open" class="c-tile" type="button">
+                  <svg class="c-tile__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                  <span class="c-tile__name">Categories</span>
+                  <span class="c-tile__desc">Group items to find them faster</span>
+                </button>
+                <button id="barcode-generator-open" class="c-tile" type="button">
+                  <svg class="c-tile__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5v14M8 5v14M11 5v14M15 5v14M18 5v14M21 5v14"/></svg>
+                  <span class="c-tile__name">Barcodes</span>
+                  <span class="c-tile__desc">Make barcode labels for items</span>
+                </button>
+              </div>
+            </section>
+            <section class="c-launcher__group" aria-labelledby="features-reports-title">
+              <h3 class="c-launcher__title" id="features-reports-title">Reports</h3>
+              <div class="c-launcher__tiles">
+                <button id="sales-insights-open" class="c-tile" type="button">
+                  <svg class="c-tile__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-8"/></svg>
+                  <span class="c-tile__name">Sales Insights</span>
+                  <span class="c-tile__desc">See revenue, profit and top sellers</span>
+                </button>
+                <button id="export-data-open" class="c-tile" type="button">
+                  <svg class="c-tile__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                  <span class="c-tile__name">Export Data</span>
+                  <span class="c-tile__desc">Download sales as an Excel file</span>
+                </button>
+              </div>
+            </section>
+            <section class="c-launcher__group" aria-labelledby="features-settings-title">
+              <h3 class="c-launcher__title" id="features-settings-title">Settings</h3>
+              <div class="c-launcher__tiles">
+                <button id="admin-pin-open" class="c-tile" type="button">
+                  <svg class="c-tile__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+                  <span class="c-tile__name">Set up Admin PIN</span>
+                  <span class="c-tile__desc">Protect deleting items and orders</span>
+                </button>
+              </div>
+            </section>
           </div>
         </div>
     </div>
@@ -919,7 +951,7 @@
     <div id="inventory-update-modal" class="c-modal c-modal--center is-hidden">
       <div class="c-modal__panel" id="c-modal-inventory-update">
         <header class="c-modal__header">
-          <h2 class="c-modal__title">Inventory Update</h2>
+          <h2 class="c-modal__title">Update Stock</h2>
           <button type="button" class="c-modal__close" aria-label="Close" data-modal-close="inventory-update-modal">&times;</button>
         </header>
         <div class="c-modal__body iu-body">
@@ -1090,7 +1122,7 @@
                       <span class="c-theme-toggle__track"><span class="c-theme-toggle__knob"></span></span>
                     </span>
                   </label>
-                  <p class="mi-promo-hint mi-field--full" id="mi-track-start-hint" hidden>Stock starts at 0. Add stock in Inventory Update after saving.</p>
+                  <p class="mi-promo-hint mi-field--full" id="mi-track-start-hint" hidden>Stock starts at 0. Add stock in Update Stock after saving.</p>
                   <div class="mi-field mi-field--full">
                     <div class="mi-sale-rules">
                       <div class="mi-field">
@@ -1229,7 +1261,7 @@
     <div id="barcode-generator-modal" class="c-modal c-modal--center is-hidden">
       <div class="c-modal__panel" id="c-modal-barcode-generator">
         <header class="c-modal__header">
-          <h2 class="c-modal__title">Barcode Generator</h2>
+          <h2 class="c-modal__title">Barcodes</h2>
           <button type="button" class="c-modal__close" aria-label="Close" data-modal-close="barcode-generator-modal">&times;</button>
         </header>
         <div class="c-modal__body bg-body">
@@ -1373,6 +1405,17 @@
             </div>
           </div>
 
+          <!-- Outside the form: the theme applies at once and is saved on this device, not in the profile -->
+          <label class="c-theme-toggle" id="js-theme-toggle-app">
+            <span class="c-theme-toggle__label">Dark Mode</span>
+            <span class="c-theme-toggle__switch">
+              <input type="checkbox">
+              <span class="c-theme-toggle__track">
+                <span class="c-theme-toggle__knob"></span>
+              </span>
+            </span>
+          </label>
+
           <form id="js-profile-form">
             <div class="c-profile__section-title">Account</div>
             <div class="c-field">
@@ -1444,7 +1487,7 @@
     <div id="sales-insights-modal" class="c-modal c-modal--center is-hidden">
       <div class="c-modal__panel" id="c-modal-sales">
         <header class="c-modal__header">
-          <div> <h2 class="c-modal__title">Sales Insight</h2> </div>
+          <div> <h2 class="c-modal__title">Sales Insights</h2> </div>
           <button type="button" class="c-modal__close" aria-label="Close" data-modal-close="sales-insights-modal">&times;</button>
         </header>
         <div class="c-modal__body c-sales">
@@ -1678,7 +1721,7 @@
             <thead>
               <tr>
                 <th>Item Name</th>
-                <th>Quantity</th>
+                <th>Qty</th>
                 <th>Discount</th>
                 <th>Price</th>
               </tr>
@@ -1777,6 +1820,12 @@
         <div id="item-grid-empty">
         </div>
       </section>
+
+      <!-- Phones only (styles/phone_layout.css): shows the items or the order, one at a time -->
+      <div class="c-segmented l-phone-switch" id="js-phone-switch" role="radiogroup" aria-label="Screen">
+        <button type="button" class="c-segmented__btn is-selected" role="radio" data-view="items">Items</button>
+        <button type="button" class="c-segmented__btn" role="radio" data-view="order">Order <span class="l-phone-switch__total" id="js-phone-total"></span></button>
+      </div>
     </main>
 </body>
 <script type="module" src="/src/main.js"></script>

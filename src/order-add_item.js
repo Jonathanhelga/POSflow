@@ -377,6 +377,7 @@ function updateTotals(){
     document.getElementById('order-tax-label').textContent = taxRate;
     document.getElementById('order-tax-amount').textContent = `${symbol} ${formatCurrency(taxAmount, currency)}`;
     document.getElementById('order-with-tax').textContent = `${symbol} ${formatCurrency(totalWithTax, currency)}`;
+    document.getElementById('js-phone-total').textContent = orderedItems.length === 0 ? '' : `${symbol} ${formatCurrency(totalWithTax, currency)}`;
 }
 // Selection tracks the cart entry, not the row element, so a split item
 // highlights both of its rows and either one can be clicked to deselect.

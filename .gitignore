@@ -51,3 +51,6 @@ docs/
 DEPLOY_EXPLAINED.md
 
 .env.refresh
+
+/docs
+
