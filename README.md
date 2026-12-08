@@ -60,7 +60,7 @@ It started as a real project for a small electrical-parts shop in Indonesia, mig
 | Auth | Firebase Authentication (email/password) + server-side OTP |
 | Email | Nodemailer (Gmail SMTP), otp-generator |
 | Charts | Chart.js |
-| Barcodes | JsBarcode (CODE128) + html2canvas (PNG export) |
+| Barcodes | JsBarcode (CODE128), label drawn on a canvas (PNG export) |
 | API hardening | express-rate-limit |
 | Hosting | Firebase Hosting (frontend) + Google Cloud Run (backend) |
 | CI/CD | GitHub Actions |

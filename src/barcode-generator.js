@@ -1,4 +1,5 @@
-import { loadJsBarcode, loadHtml2canvas } from './lazy_lib';
+import { loadJsBarcode } from './lazy_lib';
+import { DEFAULT_BACKGROUND, LABEL_SIZES, renderLabel } from './barcode_label';
 import { getCurrentCurrency as currentCurrency } from './firebase';
 import { allItems, getItemsStatus, onItemsChanged, filterItems } from './search_item';
 import { toggleModal } from './modal-handler';
@@ -12,9 +13,10 @@ let filteredItems = [];
 const selection   = createSelection();
 
 let currentObjectUrl = null;
-let uploadedImageUrl = null;
+let uploadedPhoto = null; // a loaded <img>, or null
+let previewId = 0;
 let activeSize = 'large';
-let backgroundColor = null;
+let backgroundColor = DEFAULT_BACKGROUND;
 // helpers 
 
 function cleanupObjectUrl() {
@@ -108,74 +110,37 @@ function selectItem(item) {
 
     updatePreview();
     document.getElementById('bg-save-btn').disabled = false;
+    showLabelView(true);
+}
+
+// Phones show the list or the label, one at a time. On a big screen both are visible and this class does nothing.
+function showLabelView(on) {document.getElementById('c-modal-barcode-generator').classList.toggle('is-label-view', on);}
+
+function labelOptions(item) {
+    return {
+        name:  item.itemName ?? '-',
+        price: `${getCurrencySymbol(currentCurrency())} ${formatCurrency(item.sellPrice, currentCurrency())}`,
+        sku:   (item.sku ?? '').trim(),
+        size:  activeSize,
+        background: backgroundColor,
+        photo: uploadedPhoto,
+    };
 }
 
 async function updatePreview() {
     const item = selection.get();
     if (!item) return;
 
-    const design = document.getElementById('bg-barcode-design');
+    const id = ++previewId;
+    const options = labelOptions(item);
+    const canvas = await renderLabel(options);
+    if (id !== previewId) return; // a newer preview started, or the preview was cleared
 
-    const preview = document.createElement('div');
-    preview.className = `bg-preview bg-preview--${activeSize}`;
-    if (backgroundColor) preview.style.backgroundColor = backgroundColor;
-
-    const nameDiv = document.createElement('div');
-    nameDiv.className = 'bg-preview__name';
-    nameDiv.textContent = item.itemName ?? '-';
-
-    const imgWrap = document.createElement('div');
-    imgWrap.className = 'bg-preview__img-wrap';
-    imgWrap.id = 'bg-preview-img-wrap';
-    const img = document.createElement('img');
-    img.id = 'bg-preview-img';
-    img.src = uploadedImageUrl ?? '';
-    img.alt = 'Product photo';
-    imgWrap.appendChild(img);
-
-    const priceDiv = document.createElement('div');
-    priceDiv.className = 'bg-preview__price';
-    priceDiv.textContent = `${getCurrencySymbol(currentCurrency())} ${formatCurrency(item.sellPrice, currentCurrency())}`;
-
-    const barcodeCanvas = document.createElement('canvas');
-    barcodeCanvas.id = 'bg-barcode-canvas';
-    preview.append(nameDiv, imgWrap, priceDiv, barcodeCanvas);
-    design.replaceChildren(preview);
-
-    // show/hide image block
-    document.getElementById('bg-preview-img-wrap').style.display = uploadedImageUrl ? 'block' : 'none';
-
-    // generate barcode
-    const canvasEl = document.getElementById('bg-barcode-canvas');
-    const sku   = (item.sku ?? '').trim();
-    if (sku) {
-        // The canvas may be replaced by a newer preview while the library loads. Drawing on a detached canvas is harmless.
-        const showError = (text, extraClass) => {
-            const errMsg = document.createElement('p');
-            errMsg.className = `bg-empty ${extraClass}`;
-            errMsg.textContent = text;
-            canvasEl.replaceWith(errMsg);
-        };
-        let JsBarcode;
-        try {JsBarcode = await loadJsBarcode();}
-        catch {showError('Could not load the barcode library. Check your connection.', 'bg-empty--error'); return;}
-        try {
-            JsBarcode(canvasEl, sku, {
-                height: 110,
-                fontSize: 14,
-                displayValue: true,
-                margin: 5,
-                background: 'transparent',
-            });
-        } catch {
-            showError('Invalid SKU for barcode', 'bg-empty--error');
-        }
-    } else {
-        const noSkuMsg = document.createElement('p');
-        noSkuMsg.className = 'bg-empty';
-        noSkuMsg.textContent = 'No SKU — barcode unavailable';
-        canvasEl.replaceWith(noSkuMsg);
-    }
+    canvas.className = 'bg-preview';
+    canvas.style.width = `${LABEL_SIZES[options.size].width}px`;
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', `Barcode label: ${options.name}, ${options.price}, ${options.sku || 'no SKU'}`);
+    document.getElementById('bg-barcode-design').replaceChildren(canvas);
 }
 
 // save
@@ -184,26 +149,16 @@ async function saveDesign() {
     const item = selection.get();
     if (!item) return;
 
-    const previewEl = document.querySelector('.bg-preview');
-    if (!previewEl) return;
-
     const btn = document.getElementById('bg-save-btn');
     btn.disabled = true;
     btn.textContent = 'Saving...';
 
     try {
-        // Capture the preview card as a high-res PNG (scale 3 = 3× pixel density)
-        const html2canvas = await loadHtml2canvas();
-        const canvas = await html2canvas(previewEl, {
-            scale: 3,
-            useCORS: true,
-            backgroundColor: null,
-        });
-
         // Build filename: e.g. "barcode-SKU123-sticker-s.png"
-        const name = item.sku ?? item.itemName ?? 'barcode';
+        const options = labelOptions(item);
+        const canvas = await renderLabel(options);
         const link = document.createElement('a');
-        link.download = `barcode-${name}-${activeSize}.png`;
+        link.download = `barcode-${item.sku ?? item.itemName ?? 'barcode'}-${options.size}.png`;
         link.href = canvas.toDataURL('image/png');
         link.click();
         showToast('design successfully downloaded');
@@ -211,7 +166,7 @@ async function saveDesign() {
         console.error('Failed to save design:', err);
         showToast('Failed to save design', 'error');
     } finally {
-        btn.disabled = false;
+        btn.disabled = !selection.get();
         btn.textContent = 'Save Design';
     }
 }
@@ -223,11 +178,12 @@ function openBarcodeGenerator(user) {
 
     selection.clear();
     cleanupObjectUrl();
-    uploadedImageUrl = null;
+    uploadedPhoto = null;
 
     document.getElementById('bg-search').value        = '';
     document.getElementById('bg-img-upload').value    = '';
-    document.getElementById('bg-color-picker').value = "#ffffff";
+    backgroundColor = DEFAULT_BACKGROUND;
+    document.getElementById('bg-color-picker').value = DEFAULT_BACKGROUND;
     document.getElementById('bg-img-filename').textContent = '';
     clearPreview();
     refreshItemList();
@@ -235,6 +191,8 @@ function openBarcodeGenerator(user) {
 }
 
 function clearPreview() {
+    previewId++;
+    showLabelView(false);
     document.getElementById('bg-save-btn').disabled = true;
     const selectMsg = document.createElement('p');
     selectMsg.className = 'bg-empty';
@@ -263,6 +221,7 @@ function handleItemsChanged() {
     if (document.getElementById('barcode-generator-modal').classList.contains('is-hidden')) return;
     const item = selection.get();
     if (item && !allItems.includes(item)) {selection.clear(); clearPreview();}
+    else {updatePreview();}
     refreshItemList();
 }
 
@@ -271,7 +230,6 @@ function handleItemsChanged() {
 export async function initBarcodeGenerator(user) {
     const openBtn = document.getElementById('barcode-generator-open');
     if (!openBtn) return;
-    backgroundColor = document.getElementById('bg-color-picker').value;
     openBtn.addEventListener('click', () => {
         toggleModal('features-modal');
         toggleModal('barcode-generator-modal');
@@ -291,27 +249,27 @@ export async function initBarcodeGenerator(user) {
     document.getElementById('bg-search').addEventListener('input', refreshItemList);
     onItemsChanged(handleItemsChanged);
 
-    document.getElementById('bg-img-upload').addEventListener('change', (e) => {
+    document.getElementById('bg-img-upload').addEventListener('change', async (e) => {
         const file = e.target.files?.[0];
         cleanupObjectUrl();
+        uploadedPhoto = null;
+        document.getElementById('bg-img-filename').textContent = file?.name ?? '';
         if (file) {
-            currentObjectUrl = URL.createObjectURL(file);
-            uploadedImageUrl = currentObjectUrl;
-            document.getElementById('bg-img-filename').textContent = file.name;
-        } else {
-            uploadedImageUrl = null;
-            document.getElementById('bg-img-filename').textContent = '';
+            const url = currentObjectUrl = URL.createObjectURL(file);
+            const img = new Image();
+            img.src = url;
+            try {await img.decode();}
+            catch {if (url === currentObjectUrl) {showToast('Could not read this photo', 'error');}}
+            if (url !== currentObjectUrl) return; // another photo was picked, or the window was opened again
+            if (img.naturalWidth) {uploadedPhoto = img;}
         }
-        if (selection.get()) updatePreview();
+        updatePreview();
     });
 
     document.getElementById('bg-color-picker').addEventListener('input', (e) => {
-        const background_preview = document.querySelector('.bg-preview');
-        backgroundColor = e.target.value;  
-        if(!background_preview) { return; }
-        background_preview.style.backgroundColor = e.target.value;
-        background_preview.style.borderColor = e.target.value;
-    }); 
+        backgroundColor = e.target.value;
+        updatePreview();
+    });
 
     document.getElementById('bg-size-options').addEventListener('click', (e) => {
         const btn = e.target.closest('.bg-size-btn');
@@ -320,8 +278,9 @@ export async function initBarcodeGenerator(user) {
         document.querySelectorAll('.bg-size-btn').forEach(b =>
             b.classList.toggle('bg-size-btn--active', b === btn)
         );
-        if (selection.get()) updatePreview();
+        updatePreview();
     });
 
+    document.getElementById('bg-back-btn').addEventListener('click', () => showLabelView(false));
     document.getElementById('bg-save-btn').addEventListener('click', saveDesign);
 }

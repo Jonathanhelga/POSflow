@@ -25,7 +25,6 @@
     "express-rate-limit": "^8.5.2",
     "firebase": "^12.8.0",
     "firebase-admin": "^13.10.0",
-    "html2canvas": "^1.4.1",
     "jsbarcode": "^3.12.3",
     "nodemailer": "^7.0.12",
     "otp-generator": "^4.0.1",
