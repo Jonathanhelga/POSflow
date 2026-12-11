@@ -6,6 +6,7 @@ const admin = require('firebase-admin');
 const { sendOTP } = require('./emailServices');
 const { hasAdminPin, setAdminPin, verifyAdminPin } = require('./adminPinService');
 const { requireAuth } = require('./requireAuth');
+const { requireAppCheck } = require('./requireAppCheck');
 const { deleteInventoryItem, deleteOrder } = require('./adminDeletes');
 const { MAX_IMAGE_BYTES, imageTypeFromBytes, newImagePath, publicImageUrl, isOwnedImagePath } = require('./itemImage');
 
@@ -98,7 +99,7 @@ const OTP_RE = /^\d{6}$/; // matches the otp-generator config in emailServices.j
 const PIN_RE = /^\d{4}$/;
 const MIN_PASSWORD_LENGTH = 8; // same rule as the sign-up form in src/auth-handler.js
 
-app.post('/api/send-otp', sendOtpLimiter, async (req, res) => {
+app.post('/api/send-otp', sendOtpLimiter, requireAppCheck, async (req, res) => {
     const { email } = req.body;
     if (!email || !EMAIL_RE.test(String(email).trim())) {
         return res.status(400).json({ error: "A valid email address is required" });
@@ -119,7 +120,7 @@ app.post('/api/send-otp', sendOtpLimiter, async (req, res) => {
     }
 });
 
-app.post('/api/verify-otp', verifyOtpLimiter, async (req, res) => {
+app.post('/api/verify-otp', verifyOtpLimiter, requireAppCheck, async (req, res) => {
     const { email, otp, password } = req.body;
     if (!email || !EMAIL_RE.test(String(email).trim())) {
         return res.status(400).json({ error: "A valid email address is required" });
@@ -175,7 +176,7 @@ app.post('/api/verify-otp', verifyOtpLimiter, async (req, res) => {
 // Admin PIN is verified/stored entirely server-side (in the adminPins collection,
 // which firestore.rules denies to all client access, same as /otps) so the client
 // never holds a hash it could brute-force offline in a devtools console.
-app.post('/api/admin-pin/status', adminPinStatusLimiter, requireAuth, async (req, res) => {
+app.post('/api/admin-pin/status', adminPinStatusLimiter, requireAppCheck, requireAuth, async (req, res) => {
     try {
         res.status(200).json({ hasPin: await hasAdminPin(req.uid) });
     } catch (error) {
@@ -184,7 +185,7 @@ app.post('/api/admin-pin/status', adminPinStatusLimiter, requireAuth, async (req
     }
 });
 
-app.post('/api/admin-pin/set', adminPinLimiter, requireAuth, async (req, res) => {
+app.post('/api/admin-pin/set', adminPinLimiter, requireAppCheck, requireAuth, async (req, res) => {
     const { pin, currentPin } = req.body;
     if (!pin || !PIN_RE.test(String(pin))) {
         return res.status(400).json({ error: "PIN must be exactly 4 digits" });
@@ -206,7 +207,7 @@ app.post('/api/admin-pin/set', adminPinLimiter, requireAuth, async (req, res) =>
     }
 });
 
-app.post('/api/admin-pin/verify', adminPinLimiter, requireAuth, async (req, res) => {
+app.post('/api/admin-pin/verify', adminPinLimiter, requireAppCheck, requireAuth, async (req, res) => {
     const { pin } = req.body;
     if (!pin || !PIN_RE.test(String(pin))) {
         return res.status(400).json({ error: "PIN must be exactly 4 digits" });
@@ -223,7 +224,7 @@ app.post('/api/admin-pin/verify', adminPinLimiter, requireAuth, async (req, res)
 
 // Lets the client validate promo expiry against a clock it can't tamper with,
 // instead of trusting its own (possibly wrong) device time.
-app.get('/api/server-time', serverTimeLimiter, (_req, res) => {
+app.get('/api/server-time', serverTimeLimiter, requireAppCheck, (_req, res) => {
     res.status(200).json({ now: Date.now() });
 });
 
@@ -240,7 +241,7 @@ const itemImageLimiter = rateLimit({
 
 // Body: the raw image bytes the browser produced in prepareItemImage (src/item_image.js).
 // Only this file is made public, by its random name; the bucket stays private and cannot be listed.
-app.post('/api/item-image', requireAuth, itemImageLimiter, express.raw({ type: ['image/webp', 'image/jpeg'], limit: MAX_IMAGE_BYTES }), async (req, res) => {
+app.post('/api/item-image', requireAppCheck, requireAuth, itemImageLimiter, express.raw({ type: ['image/webp', 'image/jpeg'], limit: MAX_IMAGE_BYTES }), async (req, res) => {
     const type = imageTypeFromBytes(req.body);
     if (!type) { return res.status(400).json({ error: "Upload a WebP or JPEG image" }); }
     const imagePath = newImagePath(req.uid, type);
@@ -254,7 +255,7 @@ app.post('/api/item-image', requireAuth, itemImageLimiter, express.raw({ type: [
     }
 });
 
-app.post('/api/item-image/delete', requireAuth, itemImageLimiter, async (req, res) => {
+app.post('/api/item-image/delete', requireAppCheck, requireAuth, itemImageLimiter, async (req, res) => {
     const { imagePath } = req.body ?? {};
     if (!isOwnedImagePath(imagePath, req.uid)) { return res.status(400).json({ error: "Not one of your images" }); }
     try {
@@ -266,7 +267,7 @@ app.post('/api/item-image/delete', requireAuth, itemImageLimiter, async (req, re
     }
 });
 
-app.post('/api/inventory/delete', adminDeleteLimiter, requireAuth, async (req, res) => {
+app.post('/api/inventory/delete', adminDeleteLimiter, requireAppCheck, requireAuth, async (req, res) => {
     try {
         const result = await deleteInventoryItem({
             uid: req.uid,
@@ -283,7 +284,7 @@ app.post('/api/inventory/delete', adminDeleteLimiter, requireAuth, async (req, r
     }
 });
 
-app.post('/api/orders/delete', adminDeleteLimiter, requireAuth, async (req, res) => {
+app.post('/api/orders/delete', adminDeleteLimiter, requireAppCheck, requireAuth, async (req, res) => {
     try {
         const result = await deleteOrder({
             uid: req.uid,

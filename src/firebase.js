@@ -4,6 +4,7 @@ import { getAuth, signInWithCustomToken, signInWithEmailAndPassword, signOut } f
 import { isPromoExpired } from "./promo";
 import { isValidPaymentMethod, DEFAULT_PAYMENT_METHOD } from "./payment_methods";
 import { isStockTracked, checkoutInventoryUpdate } from "./item_type";
+import { initAppCheck, appCheckHeaders } from "./app_check";
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 
@@ -15,7 +16,7 @@ const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 // regardless.
 async function fetchServerNow() {
     try {
-        const response = await fetch(`${SERVER_URL}/api/server-time`);
+        const response = await fetch(`${SERVER_URL}/api/server-time`, { headers: await appCheckHeaders() });
         if (!response.ok) throw new Error(`server-time responded ${response.status}`);
         const data = await response.json();
         return Number(data.now) || Date.now();
@@ -36,6 +37,7 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+initAppCheck(app);
 // Keeps Firestore data in IndexedDB. A listener on a query seen before fires from
 // that copy straight away, then downloads only the documents that changed.
 export const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
@@ -357,7 +359,7 @@ export async function updateItemData(itemId, fields) {
 async function postItemImage(path, headers, body) {
     const idToken = await auth.currentUser.getIdToken();
     let response;
-    try {response = await fetch(`${SERVER_URL}${path}`, { method: 'POST', headers: { ...headers, Authorization: `Bearer ${idToken}` }, body });}
+    try {response = await fetch(`${SERVER_URL}${path}`, { method: 'POST', headers: { ...headers, Authorization: `Bearer ${idToken}`, ...await appCheckHeaders() }, body });}
     catch {throw new Error('Could not reach the server. Check your connection and try again.');}
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {throw new Error(data.error || `Image request failed with status ${response.status}`);}
@@ -386,7 +388,7 @@ async function postAdminDelete(path, body) {
     try {
         response = await fetch(`${SERVER_URL}${path}`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}`, ...await appCheckHeaders() },
             body: JSON.stringify(body),
         });
     } catch {

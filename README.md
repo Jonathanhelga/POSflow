@@ -117,7 +117,10 @@ EMAIL_USER=your-gmail-address@gmail.com
 EMAIL_PASS=your-gmail-app-password
 VITE_FIREBASE_API_KEY=your-firebase-web-api-key
 VITE_SERVER_URL=http://localhost:3000
+VITE_APPCHECK_SITE_KEY=your-recaptcha-enterprise-site-key
 ```
+
+`VITE_APPCHECK_SITE_KEY` is optional until you register the web app under Firebase App Check. Without it, App Check stays off.
 
 Then point the app at your own Firebase project:
 
