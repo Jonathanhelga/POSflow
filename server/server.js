@@ -5,7 +5,8 @@ const path = require('path');
 const admin = require('firebase-admin');
 const { sendOTP } = require('./emailServices');
 const { hasAdminPin, setAdminPin, verifyAdminPin } = require('./adminPinService');
-const { linesToRestock } = require('./orderRestock');
+const { requireAuth } = require('./requireAuth');
+const { deleteInventoryItem, deleteOrder } = require('./adminDeletes');
 const { MAX_IMAGE_BYTES, imageTypeFromBytes, newImagePath, publicImageUrl, isOwnedImagePath } = require('./itemImage');
 
 // Same bucket as storageBucket in src/firebase.js.
@@ -96,23 +97,6 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const OTP_RE = /^\d{6}$/; // matches the otp-generator config in emailServices.js (6 digits only)
 const PIN_RE = /^\d{4}$/;
 const MIN_PASSWORD_LENGTH = 8; // same rule as the sign-up form in src/auth-handler.js
-
-// Verifies the caller's Firebase ID token and attaches the resulting uid to req.
-// Used for endpoints that act on a specific account (admin PIN) so a client can
-// never act on behalf of a uid it doesn't hold a valid session for.
-async function requireAuth(req, res, next) {
-    const authHeader = req.headers.authorization || '';
-    const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
-    if (!idToken) { return res.status(401).json({ error: "Missing authorization token" }); }
-    try {
-        const decoded = await admin.auth().verifyIdToken(idToken);
-        req.uid = decoded.uid;
-        next();
-    } catch (error) {
-        console.error("Failed to verify ID token:", error);
-        res.status(401).json({ error: "Invalid or expired session" });
-    }
-}
 
 app.post('/api/send-otp', sendOtpLimiter, async (req, res) => {
     const { email } = req.body;
@@ -283,24 +267,16 @@ app.post('/api/item-image/delete', requireAuth, itemImageLimiter, async (req, re
 });
 
 app.post('/api/inventory/delete', adminDeleteLimiter, requireAuth, async (req, res) => {
-    const { itemId, pin} = req.body;
-    if(!itemId || typeof itemId !== 'string'){ return res.status(400).json({ error: "An item id is required" }); }
-    if (!pin || !PIN_RE.test(String(pin))) { return res.status(400).json({ error: "PIN must be exactly 4 digits" }); }
     try {
-        if(!await verifyAdminPin(req.uid, String(pin))){ return res.status(401).json({ error: "Incorrect Admin PIN" }); }
-        const ref = db.collection('inventory').doc(itemId);
-        const snap = await ref.get();
-        if(!snap.exists || snap.data().ownerId !== req.uid){ return res.status(404).json({ error: "Item not found" }); }
-        
-        const { imagePath } = snap.data();
-        await db.recursiveDelete(ref);
-
-        // Best effort: the item is already gone, and a leftover photo only costs storage.
-        if (isOwnedImagePath(imagePath, req.uid)) {
-            try {await imageBucket.file(imagePath).delete({ ignoreNotFound: true });}
-            catch (err) {console.error("Failed to delete item image:", err);}
-        }
-        res.status(200).json({ message: "Item deleted" });
+        const result = await deleteInventoryItem({
+            uid: req.uid,
+            itemId: req.body?.itemId,
+            pin: req.body?.pin,
+            db,
+            verifyAdminPin,
+            imageBucket,
+        });
+        res.status(result.status).json(result.body);
     } catch (error) {
         console.error("Failed to delete inventory item:", error);
         res.status(500).json({ error: "Failed to delete item" });
@@ -308,55 +284,15 @@ app.post('/api/inventory/delete', adminDeleteLimiter, requireAuth, async (req, r
 });
 
 app.post('/api/orders/delete', adminDeleteLimiter, requireAuth, async (req, res) => {
-    const { orderId, pin } = req.body;
-    if (!orderId || typeof orderId !== 'string') {
-        return res.status(400).json({ error: "An order id is required" });
-    }
-    if (!pin || !PIN_RE.test(String(pin))) {
-        return res.status(400).json({ error: "PIN must be exactly 4 digits" });
-    }
     try {
-        if (!await verifyAdminPin(req.uid, String(pin))) {
-            return res.status(401).json({ error: "Incorrect Admin PIN" });
-        }
-
-        const orderRef = db.collection('orders').doc(orderId);
-
-        const deleted = await db.runTransaction(async (transaction) => {
-            const orderSnap = await transaction.get(orderRef);
-            if (!orderSnap.exists || orderSnap.data().ownerId !== req.uid) return false;
-
-            const items = orderSnap.data().items ?? [];
-            const inventoryRefs = items.map(item => db.collection('inventory').doc(item.id));
-            const inventorySnaps = inventoryRefs.length ? await transaction.getAll(...inventoryRefs) : [];
-
-            transaction.delete(orderRef);
-
-            // Stock is restored, promo.usedQty is deliberately NOT. A promo counter
-            // must only ever move forward, because the promo now on the item may not
-            // be the one that was sold: removing a promo writes `promo: null` (so an
-            // increment(-n) here would resurrect it as { usedQty: -n } with no rules),
-            // and editing one replaces the rules while carrying usedQty over. An order
-            // line records only promoDiscountPct/promoDiscountedQty, with no promo id
-            // to check against, so the safe rollback cannot be written at all.
-            // stockLevel has none of these problems: it is a bare number with no rules
-            // or identity attached to it. Lines sold while their item had no stock
-            // tracking took nothing off, so they put nothing back.
-            // The new stock is written as an exact value rounded to 3 decimals, like
-            // checkout does, because increment(0.1) would leave values like 99.69999999999999.
-            linesToRestock(items).forEach(i => {
-                if (!inventorySnaps[i].exists) return;
-                const currentStock = Number(inventorySnaps[i].data().stockLevel) || 0;
-                transaction.update(inventoryRefs[i], {
-                    stockLevel: Number((currentStock + items[i].quantity).toFixed(3)),
-                    lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
-                });
-            });
-            return true;
+        const result = await deleteOrder({
+            uid: req.uid,
+            orderId: req.body?.orderId,
+            pin: req.body?.pin,
+            db,
+            verifyAdminPin,
         });
-
-        if (!deleted) return res.status(404).json({ error: "Order not found" });
-        res.status(200).json({ message: "Order deleted" });
+        res.status(result.status).json(result.body);
     } catch (error) {
         console.error("Failed to delete order:", error);
         res.status(500).json({ error: "Failed to delete order" });
