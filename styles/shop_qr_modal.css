@@ -1,0 +1,130 @@
+/* Shop QR modal: the catalog code, its link, and a phone preview of the public page. */
+
+#shop-qr-modal {
+    align-items: center;
+    justify-content: center;
+}
+
+#c-modal-shop-qr {
+    width: min(58rem, 94vw);
+    max-height: min(44rem, 90vh);
+    border-radius: var(--radius);
+    background-color: var(--clr-panel);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.sq-body {
+    display: grid;
+    grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+    padding: 0 !important;
+    overflow: hidden;
+    flex: 1;
+    min-height: 0;
+}
+
+.sq-code {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 1.25rem 1.1rem 1.4rem;
+    border-right: 1px solid var(--clr-border);
+    overflow: auto;
+}
+
+#sq-qr {
+    width: 220px;
+    height: 220px;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.sq-link {
+    max-width: 100%;
+    font-size: 0.85rem;
+    line-height: 1.35;
+    text-align: center;
+    word-break: break-all;
+    color: var(--clr-text-primary);
+}
+
+.sq-hint {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    text-align: center;
+    color: var(--clr-text-secondary);
+}
+
+.sq-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.45rem;
+}
+
+.sq-actions .btn {
+    padding: 8px 14px;
+    background: var(--clr-feature-buttons);
+    color: var(--clr-text-primary);
+}
+
+.sq-preview {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 1rem 1rem 1.1rem;
+    background: var(--clr-bg-surface);
+}
+
+.sq-preview__title {
+    margin: 0 0 0.65rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--clr-text-secondary);
+}
+
+.sq-phone {
+    flex: 1;
+    min-height: 26rem;
+    overflow: hidden;
+    border: 1px solid var(--clr-border);
+    border-radius: 1.5rem;
+    background: var(--clr-panel);
+}
+
+.sq-phone iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: var(--clr-bg-app);
+}
+
+@media (max-width: 760px) {
+    .sq-body {
+        display: flex;
+        flex-direction: column;
+        overflow: auto;
+    }
+
+    .sq-code,
+    .sq-preview {
+        flex: none;
+    }
+
+    .sq-code {
+        overflow: visible;
+        border-right: 0;
+        border-bottom: 1px solid var(--clr-border);
+    }
+
+    .sq-phone {
+        height: 28rem;
+        min-height: 0;
+    }
+}

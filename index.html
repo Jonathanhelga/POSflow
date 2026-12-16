@@ -531,6 +531,11 @@
                   <span class="c-tile__name">Customer Catalog</span>
                   <span class="c-tile__desc">Choose what customers see on their phone</span>
                 </button>
+                <button id="shop-qr-open" class="c-tile" type="button">
+                  <svg class="c-tile__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2.5M18.5 14H21M14 17.5V21M17.5 17.5H21V21"/></svg>
+                  <span class="c-tile__name">Shop QR</span>
+                  <span class="c-tile__desc">Show the code that opens your catalog</span>
+                </button>
               </div>
             </section>
             <section class="c-launcher__group" aria-labelledby="features-reports-title">
@@ -1174,6 +1179,33 @@
                 <p class="cc-save-status" id="cc-save-status" aria-live="polite"></p>
               </div>
             </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="shop-qr-modal" class="c-modal c-modal--center is-hidden">
+      <div class="c-modal__panel" id="c-modal-shop-qr">
+        <header class="c-modal__header">
+          <h2 class="c-modal__title">Shop QR</h2>
+          <button type="button" class="c-modal__close" aria-label="Close" data-modal-close="shop-qr-modal">&times;</button>
+        </header>
+        <div class="c-modal__body sq-body">
+          <div class="sq-code">
+            <canvas id="sq-qr" width="220" height="220" aria-label="QR code for the customer catalog"></canvas>
+            <a id="sq-link" class="sq-link" href="" target="_blank" rel="noopener noreferrer"></a>
+            <p class="sq-hint">Open the link on this computer. A phone can scan the code once the shop is on the public site.</p>
+            <div class="sq-actions">
+              <button type="button" class="btn" id="sq-copy">Copy link</button>
+              <button type="button" class="btn" id="sq-download">Download</button>
+              <button type="button" class="btn" id="sq-print">Print</button>
+            </div>
+          </div>
+          <div class="sq-preview">
+            <p class="sq-preview__title">What customers see</p>
+            <div class="sq-phone">
+              <iframe id="sq-preview" title="Customer catalog preview"></iframe>
+            </div>
           </div>
         </div>
       </div>

@@ -10,6 +10,11 @@ export function catalogShopId(pathname) {
     return match ? match[1] : null;
 }
 
+export function catalogPublicUrl(origin, shopId) {
+    const base = String(origin ?? '').replace(/\/$/, '');
+    return `${base}/m/${shopId}`;
+}
+
 function setStatus(list, text) {
     list.replaceChildren();
     const message = document.createElement('p');
