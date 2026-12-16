@@ -1,0 +1,119 @@
+/* Public catalog (/m/{shopId}). Phone first. The card shape follows the shop's saved layout. */
+
+.m-page {
+    display: none;
+    min-height: 100vh;
+    box-sizing: border-box;
+    padding: 1.25rem 1rem 2.5rem;
+    background: var(--clr-bg-app);
+    color: var(--clr-text-primary);
+}
+
+body.is-catalog .m-page {
+    display: block;
+}
+
+.m-page__header,
+.m-list {
+    width: min(28rem, 100%);
+    margin-inline: auto;
+}
+
+.m-page__name {
+    margin: 0 0 1rem;
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.m-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.m-status {
+    margin: 2rem 0 0;
+    text-align: center;
+    color: var(--clr-text-secondary);
+    font-size: 0.95rem;
+}
+
+.m-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--clr-border);
+    border-radius: var(--radius);
+    background: var(--clr-panel);
+}
+
+.m-card--row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.m-card__media {
+    position: relative;
+    flex: 0 0 auto;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    background: var(--clr-surface-alt, var(--clr-bg-surface));
+}
+
+.m-card--row .m-card__media {
+    width: 6.5rem;
+    height: 6.5rem;
+    aspect-ratio: auto;
+}
+
+.m-card__soldout {
+    position: absolute;
+    left: 0.4rem;
+    bottom: 0.4rem;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #fff;
+    background: rgba(15, 23, 42, 0.82);
+}
+
+.m-card__body > .m-card__soldout {
+    position: static;
+    align-self: flex-start;
+    margin-bottom: 0.25rem;
+}
+
+.m-card__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+    padding: 0.7rem 0.8rem 0.85rem;
+}
+
+.m-card__name {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.m-card__price,
+.m-card__qty,
+.m-card__desc {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.35;
+}
+
+.m-card__price {
+    font-weight: 500;
+}
+
+.m-card__qty,
+.m-card__desc {
+    color: var(--clr-text-secondary);
+}
