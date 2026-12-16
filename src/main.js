@@ -43,6 +43,8 @@ import { initClock } from './clock';
 import { initThemeToggle } from './theme';
 import { showToast } from './toast';
 import { populateCurrencySelect } from './formatCurrency';
+import { catalogShopId, startCatalogPage } from './catalog_page';
+import '../styles/catalog_page.css';
 async function initLoggedInApp(user) {
     const hasProfile = await renderLoggedInState(user);
     if (!hasProfile) return;
@@ -69,26 +71,31 @@ function initLanding() {
   switchView('signUp');
 }
 
-initLanding();
+const publicShopId = catalogShopId(window.location.pathname);
+if (publicShopId) {
+    startCatalogPage(publicShopId);
+} else {
+    initLanding();
 
-document.addEventListener('DOMContentLoaded', function(){
-    populateCurrencySelect(document.getElementById('step-currency'));
-    populateCurrencySelect(document.getElementById('profile-currency'));
-    eventDelegation('js-wizard__body');
-    let initialized = false;
-    onAuthStateChanged(auth, (user) => {
-        if (user) {
-            if (initialized) return;
-            initialized = true;
-            showToast("successfully logging in");
-            initLoggedInApp(user);
-        } else {
-            document.body.classList.remove('is-booting');
-            document.getElementById('pos-app').classList.remove('is-active');
-            const wizard = document.getElementById('setup-wizard');
-            wizard.classList.remove('is-hidden');
-            wizard.classList.add('is-active');
-        }
+    document.addEventListener('DOMContentLoaded', function(){
+        populateCurrencySelect(document.getElementById('step-currency'));
+        populateCurrencySelect(document.getElementById('profile-currency'));
+        eventDelegation('js-wizard__body');
+        let initialized = false;
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                if (initialized) return;
+                initialized = true;
+                showToast("successfully logging in");
+                initLoggedInApp(user);
+            } else {
+                document.body.classList.remove('is-booting');
+                document.getElementById('pos-app').classList.remove('is-active');
+                const wizard = document.getElementById('setup-wizard');
+                wizard.classList.remove('is-hidden');
+                wizard.classList.add('is-active');
+            }
+        });
+        modal_handler();// Open and close modal controller
     });
-    modal_handler();// Open and close modal controller
-});
+}

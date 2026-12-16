@@ -9,6 +9,7 @@ const { requireAuth } = require('./requireAuth');
 const { requireAppCheck } = require('./requireAppCheck');
 const { deleteInventoryItem, deleteOrder } = require('./adminDeletes');
 const { MAX_IMAGE_BYTES, imageTypeFromBytes, newImagePath, publicImageUrl, isOwnedImagePath } = require('./itemImage');
+const { isCatalogShopId, publicCatalogItem, publicCatalogShop } = require('./catalogPublic');
 
 // Same bucket as storageBucket in src/firebase.js.
 const STORAGE_BUCKET = 'minipos-d9d92.firebasestorage.app';
@@ -73,6 +74,15 @@ const adminPinStatusLimiter = rateLimit({
 const serverTimeLimiter = rateLimit({
     windowMs: 5 * 60 * 1000,  // 5 minutes
     max: 120,                  // 120 requests per IP per window
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
+// Phones open this with no login. One shop's customers can share a network, so the cap stays loose.
+const catalogLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 60,
+    message: { error: "Too many catalog requests. Please try again in a minute." },
     standardHeaders: true,
     legacyHeaders: false,
 });
@@ -297,6 +307,34 @@ app.post('/api/orders/delete', adminDeleteLimiter, requireAppCheck, requireAuth,
     } catch (error) {
         console.error("Failed to delete order:", error);
         res.status(500).json({ error: "Failed to delete order" });
+    }
+});
+
+// No auth and no App Check: the customer's phone has neither. The shop id is the one printed in the QR.
+app.get('/api/catalog/:shopId', catalogLimiter, async (req, res) => {
+    const shopId = req.params.shopId;
+    if (!isCatalogShopId(shopId)) {
+        return res.status(400).json({ error: "Invalid shop id" });
+    }
+    try {
+        const userSnap = await db.collection('users').doc(shopId).get();
+        if (!userSnap.exists) {
+            return res.status(404).json({ error: "Shop not found" });
+        }
+        const itemsSnap = await db.collection('inventory')
+            .where('ownerId', '==', shopId)
+            .where('public.listed', '==', true)
+            .orderBy('itemName')
+            .get();
+        const items = [];
+        itemsSnap.forEach((docSnap) => {
+            const item = publicCatalogItem(docSnap.id, docSnap.data());
+            if (item) {items.push(item);}
+        });
+        res.status(200).json({ shop: publicCatalogShop(userSnap.data()), items });
+    } catch (error) {
+        console.error("Failed to load catalog:", error);
+        res.status(500).json({ error: "Failed to load catalog" });
     }
 });
 

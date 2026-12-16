@@ -13,6 +13,9 @@
         var theme = localStorage.getItem('theme');
         if (!theme) theme = matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
         document.documentElement.setAttribute('data-theme', theme);
+        if (/^\/m\/[A-Za-z0-9]{20,128}\/?$/.test(location.pathname)) {
+          document.documentElement.classList.add('is-catalog');
+        }
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.content = theme === 'dark' ? '#0f172a' : '#FAFAF7';
       })();
@@ -20,6 +23,9 @@
     <!-- I place the styling inside the html not separately so that it paints before the main bundle loads (Flash of Unstyled Content prevention) -->
     <style>
       body.is-booting #js-landing { display: none; }
+      html.is-catalog .c-boot-splash,
+      html.is-catalog #js-landing,
+      html.is-catalog #pos-app { display: none; }
 
       .c-boot-splash {
         position: fixed;
@@ -1958,6 +1964,13 @@
         <button type="button" class="c-segmented__btn" role="radio" data-view="order">Order <span class="l-phone-switch__total" id="js-phone-total"></span></button>
       </div>
     </main>
+
+    <div id="catalog-page" class="m-page" hidden>
+      <header class="m-page__header">
+        <h1 class="m-page__name" id="m-shop-name"></h1>
+      </header>
+      <div id="m-list" class="m-list"></div>
+    </div>
 </body>
 <script type="module" src="/src/main.js"></script>
 </html>
