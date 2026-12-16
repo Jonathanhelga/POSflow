@@ -274,6 +274,12 @@ export async function saveGridLayout(uid, gridLayout) {
     if (cachedUserProfile) {cachedUserProfile.gridLayout = gridLayout;}
 }
 
+// Customer Catalog card shape (row or column), per account so every device and the public page agree.
+export async function saveCatalogCardLayout(uid, catalogCardLayout) {
+    await updateDoc(doc(db, "users", uid), { catalogCardLayout });
+    if (cachedUserProfile) {cachedUserProfile.catalogCardLayout = catalogCardLayout;}
+}
+
 export async function fetchCustomers(uid) {
     const q = query(
         collection(db, "customers"),
