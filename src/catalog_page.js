@@ -127,12 +127,14 @@ async function loadCatalog(shopId) {
     }
 }
 
-export function startCatalogPage(shopId) {
+export async function startCatalogPage(shopId) {
     document.documentElement.classList.add('is-catalog');
     document.body.classList.add('is-catalog');
-    document.body.classList.remove('is-booting');
-    const page = document.getElementById('catalog-page');
-    page.hidden = false;
-    setStatus(document.getElementById('m-list'), 'Loading catalog…');
-    loadCatalog(shopId);
+    try {
+        await loadCatalog(shopId);
+    } finally {
+        const page = document.getElementById('catalog-page');
+        page.hidden = false;
+        document.body.classList.remove('is-booting');
+    }
 }

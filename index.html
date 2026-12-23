@@ -13,19 +13,51 @@
         var theme = localStorage.getItem('theme');
         if (!theme) theme = matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
         document.documentElement.setAttribute('data-theme', theme);
-        if (/^\/m\/[A-Za-z0-9]{20,128}\/?$/.test(location.pathname)) {
+        var catalog = /^\/m\/[A-Za-z0-9]{20,128}\/?$/.test(location.pathname);
+        if (catalog) {
           document.documentElement.classList.add('is-catalog');
         }
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.content = theme === 'dark' ? '#0f172a' : '#FAFAF7';
+        if (meta) meta.content = catalog ? '#f7f3ea' : (theme === 'dark' ? '#0f172a' : '#FAFAF7');
       })();
     </script>
     <!-- I place the styling inside the html not separately so that it paints before the main bundle loads (Flash of Unstyled Content prevention) -->
     <style>
       body.is-booting #js-landing { display: none; }
+      html.is-catalog,
+      html.is-catalog body { background: #f7f3ea; }
       html.is-catalog .c-boot-splash,
       html.is-catalog #js-landing,
-      html.is-catalog #pos-app { display: none; }
+      html.is-catalog #pos-app,
+      html.is-catalog .c-modal { display: none; }
+
+      .c-catalog-boot {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1rem;
+        background: #f7f3ea;
+        color: #6b7280;
+        font-family: Geist, ui-sans-serif, system-ui, sans-serif;
+        font-size: 0.95rem;
+      }
+      html.is-catalog body.is-booting .c-catalog-boot { display: flex; }
+      .c-catalog-boot__spinner {
+        width: 1.35rem;
+        height: 1.35rem;
+        border-radius: 50%;
+        border: 3px solid rgba(31, 41, 55, 0.12);
+        border-top-color: #1f2937;
+        animation: bootSpin 0.7s linear infinite;
+      }
+      .c-catalog-boot p { margin: 0; }
+      @media (prefers-reduced-motion: reduce) {
+        .c-catalog-boot__spinner { animation: none; }
+      }
 
       .c-boot-splash {
         position: fixed;
@@ -71,6 +103,10 @@
 <div id="js-boot-splash" class="c-boot-splash">
   <div class="c-boot-splash__brand">POS&nbsp;FLOW</div>
   <div class="c-boot-splash__spinner"></div>
+</div>
+<div id="catalog-boot" class="c-catalog-boot" role="status" aria-live="polite">
+  <div class="c-catalog-boot__spinner" aria-hidden="true"></div>
+  <p>Loading catalog…</p>
 </div>
 
   <!--  Landing — App Showcase + Sign Up  -->
