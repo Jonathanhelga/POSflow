@@ -5,8 +5,12 @@ const path = require('path');
 const admin = require('firebase-admin');
 const { sendOTP } = require('./emailServices');
 const { hasAdminPin, setAdminPin, verifyAdminPin } = require('./adminPinService');
-const { linesToRestock } = require('./orderRestock');
+const { requireAuth } = require('./requireAuth');
+const { requireAppCheck } = require('./requireAppCheck');
+const { deleteInventoryItem, deleteOrder } = require('./adminDeletes');
 const { MAX_IMAGE_BYTES, imageTypeFromBytes, newImagePath, publicImageUrl, isOwnedImagePath } = require('./itemImage');
+const { isCatalogShopId, publicCatalogItem, publicCatalogShop } = require('./catalogPublic');
+const { isAllowedOrigin } = require('./corsOrigins');
 
 // Same bucket as storageBucket in src/firebase.js.
 const STORAGE_BUCKET = 'minipos-d9d92.firebasestorage.app';
@@ -75,6 +79,15 @@ const serverTimeLimiter = rateLimit({
     legacyHeaders: false,
 });
 
+// Phones open this with no login. One shop's customers can share a network, so the cap stays loose.
+const catalogLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 60,
+    message: { error: "Too many catalog requests. Please try again in a minute." },
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
 // Only the app's own frontends may call these endpoints from a browser.
 const allowedOrigins = process.env.CORS_ORIGINS
     ? process.env.CORS_ORIGINS.split(',').map(origin => origin.trim())
@@ -84,7 +97,17 @@ const allowedOrigins = process.env.CORS_ORIGINS
         'http://localhost:5173',
     ];
 
-app.use(cors({ origin: allowedOrigins, methods: ['POST', 'GET'] }));
+// Local dev only: allow the page when it is opened as localhost, 127.0.0.1, or
+// this Mac's network address. Cloud Run always sets K_SERVICE, so the deployed
+// API stays on the list above.
+const allowPrivateDev = !process.env.K_SERVICE && !process.env.CORS_ORIGINS;
+
+app.use(cors({
+    origin(origin, callback) {
+        callback(null, isAllowedOrigin(origin, allowedOrigins, allowPrivateDev));
+    },
+    methods: ['POST', 'GET'],
+}));
 app.use(express.json());
 // below, it adds the real caller's IP not the google frontend server IP 
 app.set('trust proxy', 1);
@@ -97,24 +120,7 @@ const OTP_RE = /^\d{6}$/; // matches the otp-generator config in emailServices.j
 const PIN_RE = /^\d{4}$/;
 const MIN_PASSWORD_LENGTH = 8; // same rule as the sign-up form in src/auth-handler.js
 
-// Verifies the caller's Firebase ID token and attaches the resulting uid to req.
-// Used for endpoints that act on a specific account (admin PIN) so a client can
-// never act on behalf of a uid it doesn't hold a valid session for.
-async function requireAuth(req, res, next) {
-    const authHeader = req.headers.authorization || '';
-    const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
-    if (!idToken) { return res.status(401).json({ error: "Missing authorization token" }); }
-    try {
-        const decoded = await admin.auth().verifyIdToken(idToken);
-        req.uid = decoded.uid;
-        next();
-    } catch (error) {
-        console.error("Failed to verify ID token:", error);
-        res.status(401).json({ error: "Invalid or expired session" });
-    }
-}
-
-app.post('/api/send-otp', sendOtpLimiter, async (req, res) => {
+app.post('/api/send-otp', sendOtpLimiter, requireAppCheck, async (req, res) => {
     const { email } = req.body;
     if (!email || !EMAIL_RE.test(String(email).trim())) {
         return res.status(400).json({ error: "A valid email address is required" });
@@ -135,7 +141,7 @@ app.post('/api/send-otp', sendOtpLimiter, async (req, res) => {
     }
 });
 
-app.post('/api/verify-otp', verifyOtpLimiter, async (req, res) => {
+app.post('/api/verify-otp', verifyOtpLimiter, requireAppCheck, async (req, res) => {
     const { email, otp, password } = req.body;
     if (!email || !EMAIL_RE.test(String(email).trim())) {
         return res.status(400).json({ error: "A valid email address is required" });
@@ -191,7 +197,7 @@ app.post('/api/verify-otp', verifyOtpLimiter, async (req, res) => {
 // Admin PIN is verified/stored entirely server-side (in the adminPins collection,
 // which firestore.rules denies to all client access, same as /otps) so the client
 // never holds a hash it could brute-force offline in a devtools console.
-app.post('/api/admin-pin/status', adminPinStatusLimiter, requireAuth, async (req, res) => {
+app.post('/api/admin-pin/status', adminPinStatusLimiter, requireAppCheck, requireAuth, async (req, res) => {
     try {
         res.status(200).json({ hasPin: await hasAdminPin(req.uid) });
     } catch (error) {
@@ -200,7 +206,7 @@ app.post('/api/admin-pin/status', adminPinStatusLimiter, requireAuth, async (req
     }
 });
 
-app.post('/api/admin-pin/set', adminPinLimiter, requireAuth, async (req, res) => {
+app.post('/api/admin-pin/set', adminPinLimiter, requireAppCheck, requireAuth, async (req, res) => {
     const { pin, currentPin } = req.body;
     if (!pin || !PIN_RE.test(String(pin))) {
         return res.status(400).json({ error: "PIN must be exactly 4 digits" });
@@ -222,7 +228,7 @@ app.post('/api/admin-pin/set', adminPinLimiter, requireAuth, async (req, res) =>
     }
 });
 
-app.post('/api/admin-pin/verify', adminPinLimiter, requireAuth, async (req, res) => {
+app.post('/api/admin-pin/verify', adminPinLimiter, requireAppCheck, requireAuth, async (req, res) => {
     const { pin } = req.body;
     if (!pin || !PIN_RE.test(String(pin))) {
         return res.status(400).json({ error: "PIN must be exactly 4 digits" });
@@ -239,7 +245,7 @@ app.post('/api/admin-pin/verify', adminPinLimiter, requireAuth, async (req, res)
 
 // Lets the client validate promo expiry against a clock it can't tamper with,
 // instead of trusting its own (possibly wrong) device time.
-app.get('/api/server-time', serverTimeLimiter, (_req, res) => {
+app.get('/api/server-time', serverTimeLimiter, requireAppCheck, (_req, res) => {
     res.status(200).json({ now: Date.now() });
 });
 
@@ -256,7 +262,7 @@ const itemImageLimiter = rateLimit({
 
 // Body: the raw image bytes the browser produced in prepareItemImage (src/item_image.js).
 // Only this file is made public, by its random name; the bucket stays private and cannot be listed.
-app.post('/api/item-image', requireAuth, itemImageLimiter, express.raw({ type: ['image/webp', 'image/jpeg'], limit: MAX_IMAGE_BYTES }), async (req, res) => {
+app.post('/api/item-image', requireAppCheck, requireAuth, itemImageLimiter, express.raw({ type: ['image/webp', 'image/jpeg'], limit: MAX_IMAGE_BYTES }), async (req, res) => {
     const type = imageTypeFromBytes(req.body);
     if (!type) { return res.status(400).json({ error: "Upload a WebP or JPEG image" }); }
     const imagePath = newImagePath(req.uid, type);
@@ -270,7 +276,7 @@ app.post('/api/item-image', requireAuth, itemImageLimiter, express.raw({ type: [
     }
 });
 
-app.post('/api/item-image/delete', requireAuth, itemImageLimiter, async (req, res) => {
+app.post('/api/item-image/delete', requireAppCheck, requireAuth, itemImageLimiter, async (req, res) => {
     const { imagePath } = req.body ?? {};
     if (!isOwnedImagePath(imagePath, req.uid)) { return res.status(400).json({ error: "Not one of your images" }); }
     try {
@@ -282,84 +288,64 @@ app.post('/api/item-image/delete', requireAuth, itemImageLimiter, async (req, re
     }
 });
 
-app.post('/api/inventory/delete', adminDeleteLimiter, requireAuth, async (req, res) => {
-    const { itemId, pin} = req.body;
-    if(!itemId || typeof itemId !== 'string'){ return res.status(400).json({ error: "An item id is required" }); }
-    if (!pin || !PIN_RE.test(String(pin))) { return res.status(400).json({ error: "PIN must be exactly 4 digits" }); }
+app.post('/api/inventory/delete', adminDeleteLimiter, requireAppCheck, requireAuth, async (req, res) => {
     try {
-        if(!await verifyAdminPin(req.uid, String(pin))){ return res.status(401).json({ error: "Incorrect Admin PIN" }); }
-        const ref = db.collection('inventory').doc(itemId);
-        const snap = await ref.get();
-        if(!snap.exists || snap.data().ownerId !== req.uid){ return res.status(404).json({ error: "Item not found" }); }
-        
-        const { imagePath } = snap.data();
-        await db.recursiveDelete(ref);
-
-        // Best effort: the item is already gone, and a leftover photo only costs storage.
-        if (isOwnedImagePath(imagePath, req.uid)) {
-            try {await imageBucket.file(imagePath).delete({ ignoreNotFound: true });}
-            catch (err) {console.error("Failed to delete item image:", err);}
-        }
-        res.status(200).json({ message: "Item deleted" });
+        const result = await deleteInventoryItem({
+            uid: req.uid,
+            itemId: req.body?.itemId,
+            pin: req.body?.pin,
+            db,
+            verifyAdminPin,
+            imageBucket,
+        });
+        res.status(result.status).json(result.body);
     } catch (error) {
         console.error("Failed to delete inventory item:", error);
         res.status(500).json({ error: "Failed to delete item" });
     }
 });
 
-app.post('/api/orders/delete', adminDeleteLimiter, requireAuth, async (req, res) => {
-    const { orderId, pin } = req.body;
-    if (!orderId || typeof orderId !== 'string') {
-        return res.status(400).json({ error: "An order id is required" });
-    }
-    if (!pin || !PIN_RE.test(String(pin))) {
-        return res.status(400).json({ error: "PIN must be exactly 4 digits" });
-    }
+app.post('/api/orders/delete', adminDeleteLimiter, requireAppCheck, requireAuth, async (req, res) => {
     try {
-        if (!await verifyAdminPin(req.uid, String(pin))) {
-            return res.status(401).json({ error: "Incorrect Admin PIN" });
-        }
-
-        const orderRef = db.collection('orders').doc(orderId);
-
-        const deleted = await db.runTransaction(async (transaction) => {
-            const orderSnap = await transaction.get(orderRef);
-            if (!orderSnap.exists || orderSnap.data().ownerId !== req.uid) return false;
-
-            const items = orderSnap.data().items ?? [];
-            const inventoryRefs = items.map(item => db.collection('inventory').doc(item.id));
-            const inventorySnaps = inventoryRefs.length ? await transaction.getAll(...inventoryRefs) : [];
-
-            transaction.delete(orderRef);
-
-            // Stock is restored, promo.usedQty is deliberately NOT. A promo counter
-            // must only ever move forward, because the promo now on the item may not
-            // be the one that was sold: removing a promo writes `promo: null` (so an
-            // increment(-n) here would resurrect it as { usedQty: -n } with no rules),
-            // and editing one replaces the rules while carrying usedQty over. An order
-            // line records only promoDiscountPct/promoDiscountedQty, with no promo id
-            // to check against, so the safe rollback cannot be written at all.
-            // stockLevel has none of these problems: it is a bare number with no rules
-            // or identity attached to it. Lines sold while their item had no stock
-            // tracking took nothing off, so they put nothing back.
-            // The new stock is written as an exact value rounded to 3 decimals, like
-            // checkout does, because increment(0.1) would leave values like 99.69999999999999.
-            linesToRestock(items).forEach(i => {
-                if (!inventorySnaps[i].exists) return;
-                const currentStock = Number(inventorySnaps[i].data().stockLevel) || 0;
-                transaction.update(inventoryRefs[i], {
-                    stockLevel: Number((currentStock + items[i].quantity).toFixed(3)),
-                    lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
-                });
-            });
-            return true;
+        const result = await deleteOrder({
+            uid: req.uid,
+            orderId: req.body?.orderId,
+            pin: req.body?.pin,
+            db,
+            verifyAdminPin,
         });
-
-        if (!deleted) return res.status(404).json({ error: "Order not found" });
-        res.status(200).json({ message: "Order deleted" });
+        res.status(result.status).json(result.body);
     } catch (error) {
         console.error("Failed to delete order:", error);
         res.status(500).json({ error: "Failed to delete order" });
+    }
+});
+
+// No auth and no App Check: the customer's phone has neither. The shop id is the one printed in the QR.
+app.get('/api/catalog/:shopId', catalogLimiter, async (req, res) => {
+    const shopId = req.params.shopId;
+    if (!isCatalogShopId(shopId)) {
+        return res.status(400).json({ error: "Invalid shop id" });
+    }
+    try {
+        const userSnap = await db.collection('users').doc(shopId).get();
+        if (!userSnap.exists) {
+            return res.status(404).json({ error: "Shop not found" });
+        }
+        const itemsSnap = await db.collection('inventory')
+            .where('ownerId', '==', shopId)
+            .where('public.listed', '==', true)
+            .orderBy('itemName')
+            .get();
+        const items = [];
+        itemsSnap.forEach((docSnap) => {
+            const item = publicCatalogItem(docSnap.id, docSnap.data());
+            if (item) {items.push(item);}
+        });
+        res.status(200).json({ shop: publicCatalogShop(userSnap.data()), items });
+    } catch (error) {
+        console.error("Failed to load catalog:", error);
+        res.status(500).json({ error: "Failed to load catalog" });
     }
 });
 

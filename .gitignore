@@ -46,6 +46,7 @@ git-merge-workflow.md
 git-worktree-notes.md
 CLAUDE.md
 .claude/
+.cursor/
 sandbox/
 docs/
 DEPLOY_EXPLAINED.md
@@ -53,4 +54,5 @@ DEPLOY_EXPLAINED.md
 .env.refresh
 
 /docs
+
 

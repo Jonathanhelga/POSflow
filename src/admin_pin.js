@@ -1,7 +1,9 @@
 import { toggleModal } from './modal-handler';
 import { showToast } from "./toast";
+import { appCheckHeaders } from './app_check';
+import { serverUrl } from './server_url';
 
-const SERVER_URL = import.meta.env.VITE_SERVER_URL;
+const SERVER_URL = serverUrl();
 
 let currentUser = null;
 let isChangingPin = false;
@@ -28,7 +30,7 @@ async function callPinApi(path, pin, extra = {}) {
     const idToken = await currentUser.getIdToken();
     const response = await fetch(`${SERVER_URL}${path}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}`, ...await appCheckHeaders() },
         body: JSON.stringify({ pin, ...extra }),
     });
     return { ok: response.ok, status: response.status };
@@ -44,7 +46,7 @@ async function refreshPinStatus() {
     const idToken = await currentUser.getIdToken();
     const response = await fetch(`${SERVER_URL}/api/admin-pin/status`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}`, ...await appCheckHeaders() },
     });
     const data = await response.json().catch(() => ({}));
     hasPinConfigured = Boolean(data.hasPin);

@@ -13,13 +13,51 @@
         var theme = localStorage.getItem('theme');
         if (!theme) theme = matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
         document.documentElement.setAttribute('data-theme', theme);
+        var catalog = /^\/m\/[A-Za-z0-9]{20,128}\/?$/.test(location.pathname);
+        if (catalog) {
+          document.documentElement.classList.add('is-catalog');
+        }
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.content = theme === 'dark' ? '#0f172a' : '#FAFAF7';
+        if (meta) meta.content = catalog ? '#faf8f3' : (theme === 'dark' ? '#0f172a' : '#FAFAF7');
       })();
     </script>
     <!-- I place the styling inside the html not separately so that it paints before the main bundle loads (Flash of Unstyled Content prevention) -->
     <style>
       body.is-booting #js-landing { display: none; }
+      html.is-catalog,
+      html.is-catalog body { background: #faf8f3; }
+      html.is-catalog .c-boot-splash,
+      html.is-catalog #js-landing,
+      html.is-catalog #pos-app,
+      html.is-catalog .c-modal { display: none; }
+
+      .c-catalog-boot {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1rem;
+        background: #faf8f3;
+        color: #6b7280;
+        font-family: Geist, ui-sans-serif, system-ui, sans-serif;
+        font-size: 0.95rem;
+      }
+      html.is-catalog body.is-booting .c-catalog-boot { display: flex; }
+      .c-catalog-boot__spinner {
+        width: 1.35rem;
+        height: 1.35rem;
+        border-radius: 50%;
+        border: 3px solid rgba(31, 41, 55, 0.12);
+        border-top-color: #1f2937;
+        animation: bootSpin 0.7s linear infinite;
+      }
+      .c-catalog-boot p { margin: 0; }
+      @media (prefers-reduced-motion: reduce) {
+        .c-catalog-boot__spinner { animation: none; }
+      }
 
       .c-boot-splash {
         position: fixed;
@@ -65,6 +103,10 @@
 <div id="js-boot-splash" class="c-boot-splash">
   <div class="c-boot-splash__brand">POS&nbsp;FLOW</div>
   <div class="c-boot-splash__spinner"></div>
+</div>
+<div id="catalog-boot" class="c-catalog-boot" role="status" aria-live="polite">
+  <div class="c-catalog-boot__spinner" aria-hidden="true"></div>
+  <p>Loading catalog…</p>
 </div>
 
   <!--  Landing — App Showcase + Sign Up  -->
@@ -435,7 +477,7 @@
                         <input type="range" class="c-slider c-image-picker__zoom" aria-label="Photo zoom" />
                         <button type="button" class="c-image-picker__center">Center</button>
                       </div>
-                      <p class="c-image-picker__hint">Drag the photo to choose what shows. Item buttons show photos when Show images is on in Button Layout.</p>
+                      <p class="c-image-picker__hint">Drag the photo to choose what shows.</p>
                     </div>
                     <input type="file" class="c-image-picker__input" accept="image/*" hidden />
                   </div>
@@ -519,6 +561,16 @@
                   <svg class="c-tile__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5v14M8 5v14M11 5v14M15 5v14M18 5v14M21 5v14"/></svg>
                   <span class="c-tile__name">Barcodes</span>
                   <span class="c-tile__desc">Make barcode labels for items</span>
+                </button>
+                <button id="customer-catalog-open" class="c-tile" type="button">
+                  <svg class="c-tile__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8 7h8M8 11h6"/></svg>
+                  <span class="c-tile__name">Customer Catalog</span>
+                  <span class="c-tile__desc">Choose what customers see on their phone</span>
+                </button>
+                <button id="shop-qr-open" class="c-tile" type="button">
+                  <svg class="c-tile__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2.5M18.5 14H21M14 17.5V21M17.5 17.5H21V21"/></svg>
+                  <span class="c-tile__name">Shop QR</span>
+                  <span class="c-tile__desc">Show the code that opens your catalog</span>
                 </button>
               </div>
             </section>
@@ -1040,6 +1092,150 @@
             </div>
           </div>
 
+        </div>
+      </div>
+    </div>
+
+    <div id="customer-catalog-modal" class="c-modal c-modal--center is-hidden">
+      <div class="c-modal__panel" id="c-modal-customer-catalog">
+        <header class="c-modal__header">
+          <h2 class="c-modal__title">Customer Catalog</h2>
+          <button type="button" class="c-modal__close" aria-label="Close" data-modal-close="customer-catalog-modal">&times;</button>
+        </header>
+        <div class="c-modal__body cc-body">
+          <div class="cc-list-panel">
+            <div class="cc-search-bar">
+              <input type="search" id="cc-search" class="cc-search-input" placeholder="Search by name or SKU..." />
+            </div>
+            <div id="cc-item-list">
+              <p class="cc-empty">Select an item to begin...</p>
+            </div>
+          </div>
+          <div class="cc-detail-panel">
+            <div id="cc-placeholder" class="cc-placeholder">
+              <p><span class="cc-placeholder__arrow" aria-hidden="true">←</span> Select an item to choose what customers see</p>
+            </div>
+            <form id="cc-detail-view" class="cc-detail-view is-hidden" novalidate>
+              <div class="cc-preview-col">
+                <div class="cc-preview-layout" role="group" aria-label="Customer preview layout">
+                  <button type="button" class="cc-preview-layout__btn" id="cc-layout-column" aria-pressed="true" aria-label="Column layout" title="Column">
+                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+                      <rect x="2.25" y="2.25" width="11.5" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4"/>
+                      <path d="M3.5 12.25h9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                    </svg>
+                  </button>
+                  <button type="button" class="cc-preview-layout__btn" id="cc-layout-row" aria-pressed="false" aria-label="Row layout" title="Row">
+                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+                      <rect x="2.25" y="3.25" width="5.5" height="9.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4"/>
+                      <path d="M10 5.75h3.75M10 8h3.75M10 10.25h2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                    </svg>
+                  </button>
+                </div>
+                <p class="cc-preview-label">Customer preview</p>
+                <div class="cc-preview-block">
+                  <div class="cc-preview-stage" aria-live="polite">
+                    <div id="cc-preview-hidden" class="cc-preview-hidden is-hidden">
+                      Hidden from catalog — customers will not see this item.
+                    </div>
+                    <article id="cc-preview-card" class="cc-preview-card">
+                      <div class="cc-preview-card__media" id="cc-preview-media" aria-label="Photo crop. Drag or use the arrow keys to move the photo.">
+                        <img id="cc-preview-img" class="c-cropped-img cc-preview-card__img" alt="" draggable="false" hidden />
+                        <div id="cc-preview-media-empty" class="cc-preview-card__media-empty" aria-hidden="true"></div>
+                      </div>
+                      <div class="cc-preview-card__body">
+                        <h3 class="cc-preview-card__name" id="cc-preview-name">—</h3>
+                        <p class="cc-preview-card__price" id="cc-preview-price"></p>
+                        <p id="cc-preview-soldout" class="cc-preview-card__soldout is-hidden">Sold out</p>
+                        <p class="cc-preview-card__qty" id="cc-preview-qty"></p>
+                        <p class="cc-preview-card__desc" id="cc-preview-desc"></p>
+                      </div>
+                    </article>
+                  </div>
+                </div>
+                <div class="cc-preview-crop is-invisible" id="cc-preview-crop">
+                  <span class="cc-preview-crop__zoom-label">Zoom</span>
+                  <input type="range" class="c-slider cc-preview-crop__zoom" id="cc-zoom" aria-label="Photo zoom" title="Drag the photo to choose what shows." />
+                  <output class="cc-preview-crop__zoom-value" id="cc-zoom-value">1.00x</output>
+                  <button type="button" class="cc-preview-crop__center" id="cc-crop-center">Center</button>
+                </div>
+              </div>
+              <div class="cc-share-col">
+                <p class="cc-share-title">What to share publicly</p>
+                <div class="cc-share-list">
+                  <label class="c-theme-toggle c-theme-toggle--inline cc-share-toggle" title="Off keeps it sellable at the till but hidden from phones">
+                    <span class="c-theme-toggle__label">Show on catalog</span>
+                    <span class="c-theme-toggle__switch">
+                      <input type="checkbox" id="cc-listed">
+                      <span class="c-theme-toggle__track"><span class="c-theme-toggle__knob"></span></span>
+                    </span>
+                  </label>
+                  <label class="c-theme-toggle c-theme-toggle--inline cc-share-toggle">
+                    <span class="c-theme-toggle__label">Price</span>
+                    <span class="c-theme-toggle__switch">
+                      <input type="checkbox" id="cc-show-price">
+                      <span class="c-theme-toggle__track"><span class="c-theme-toggle__knob"></span></span>
+                    </span>
+                  </label>
+                  <label class="c-theme-toggle c-theme-toggle--inline cc-share-toggle">
+                    <span class="c-theme-toggle__label">Photo</span>
+                    <span class="c-theme-toggle__switch">
+                      <input type="checkbox" id="cc-show-photo">
+                      <span class="c-theme-toggle__track"><span class="c-theme-toggle__knob"></span></span>
+                    </span>
+                  </label>
+                  <label class="c-theme-toggle c-theme-toggle--inline cc-share-toggle">
+                    <span class="c-theme-toggle__label">Description</span>
+                    <span class="c-theme-toggle__switch">
+                      <input type="checkbox" id="cc-show-description">
+                      <span class="c-theme-toggle__track"><span class="c-theme-toggle__knob"></span></span>
+                    </span>
+                  </label>
+                  <label class="c-theme-toggle c-theme-toggle--inline cc-share-toggle">
+                    <span class="c-theme-toggle__label">Quantity</span>
+                    <span class="c-theme-toggle__switch">
+                      <input type="checkbox" id="cc-show-qty">
+                      <span class="c-theme-toggle__track"><span class="c-theme-toggle__knob"></span></span>
+                    </span>
+                  </label>
+                  <label class="c-theme-toggle c-theme-toggle--inline cc-share-toggle" title="Shows a sold-out label on the preview and public page">
+                    <span class="c-theme-toggle__label">Sold out</span>
+                    <span class="c-theme-toggle__switch">
+                      <input type="checkbox" id="cc-sold-out">
+                      <span class="c-theme-toggle__track"><span class="c-theme-toggle__knob"></span></span>
+                    </span>
+                  </label>
+                </div>
+                <p class="cc-save-status" id="cc-save-status" aria-live="polite"></p>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="shop-qr-modal" class="c-modal c-modal--center is-hidden">
+      <div class="c-modal__panel" id="c-modal-shop-qr">
+        <header class="c-modal__header">
+          <h2 class="c-modal__title">Shop QR</h2>
+          <button type="button" class="c-modal__close" aria-label="Close" data-modal-close="shop-qr-modal">&times;</button>
+        </header>
+        <div class="c-modal__body sq-body">
+          <div class="sq-code">
+            <canvas id="sq-qr" width="220" height="220" aria-label="QR code for the customer catalog"></canvas>
+            <a id="sq-link" class="sq-link" href="" target="_blank" rel="noopener noreferrer"></a>
+            <p class="sq-hint">Open the link on this computer. A phone can scan the code once the shop is on the public site.</p>
+            <div class="sq-actions">
+              <button type="button" class="btn" id="sq-copy">Copy link</button>
+              <button type="button" class="btn" id="sq-download">Download</button>
+              <button type="button" class="btn" id="sq-print">Print</button>
+            </div>
+          </div>
+          <div class="sq-preview">
+            <p class="sq-preview__title">What customers see</p>
+            <div class="sq-phone">
+              <iframe id="sq-preview" title="Customer catalog preview"></iframe>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1829,6 +2025,18 @@
         <button type="button" class="c-segmented__btn" role="radio" data-view="order">Order <span class="l-phone-switch__total" id="js-phone-total"></span></button>
       </div>
     </main>
+
+    <div id="catalog-page" class="m-page" hidden>
+      <header class="m-page__header">
+        <h1 class="m-page__name" id="m-shop-name"></h1>
+        <p class="m-page__count" id="m-count" role="status"></p>
+      </header>
+      <div id="m-tools" class="m-tools" hidden>
+        <input type="search" id="m-search" class="m-search" placeholder="Search items" aria-label="Search items" autocomplete="off" enterkeyhint="search" hidden>
+        <div id="m-chips" class="m-chips" role="group" aria-label="Categories" hidden></div>
+      </div>
+      <div id="m-list" class="m-list"></div>
+    </div>
 </body>
 <script type="module" src="/src/main.js"></script>
 </html>

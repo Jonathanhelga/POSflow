@@ -50,6 +50,7 @@ jobs:
       - name: Build production bundle
         env:
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_APPCHECK_SITE_KEY: ${{ secrets.VITE_APPCHECK_SITE_KEY }}
         run: npm run build
 
       - name: Deploy to Firebase Hosting (production)

@@ -13,6 +13,8 @@ import '../styles/profile_modal.css';
 import '../styles/order_history_modal.css';
 import '../styles/inventory_update_modal.css';
 import '../styles/manage_item_modal.css';
+import '../styles/customer_catalog_modal.css';
+import '../styles/shop_qr_modal.css';
 import '../styles/manage_categories_modal.css';
 import '../styles/barcode_generator_modal.css';
 import '../styles/sales_insights_modal.css';
@@ -30,6 +32,8 @@ import { modal_handler } from './modal-handler';
 import { initOrderHistory } from './order_history';
 import { initInventoryUpdate } from './inventory_update';
 import { initManageItem } from './manage-item';
+import { initCustomerCatalog } from './customer_catalog';
+import { initShopQr } from './shop_qr';
 import { initManageCategories } from './manage_categories';
 import { loadCategories } from './categories';
 import { initBarcodeGenerator } from './barcode-generator';
@@ -41,6 +45,8 @@ import { initClock } from './clock';
 import { initThemeToggle } from './theme';
 import { showToast } from './toast';
 import { populateCurrencySelect } from './formatCurrency';
+import { catalogShopId, startCatalogPage } from './catalog_page';
+import '../styles/catalog_page.css';
 async function initLoggedInApp(user) {
     const hasProfile = await renderLoggedInState(user);
     if (!hasProfile) return;
@@ -49,6 +55,8 @@ async function initLoggedInApp(user) {
     initOrderHistory(user);
     initInventoryUpdate(user);
     initManageItem(user);
+    initCustomerCatalog(user);
+    initShopQr(user);
     initManageCategories();
     loadCategories();
     initBarcodeGenerator(user);
@@ -66,26 +74,31 @@ function initLanding() {
   switchView('signUp');
 }
 
-initLanding();
+const publicShopId = catalogShopId(window.location.pathname);
+if (publicShopId) {
+    startCatalogPage(publicShopId);
+} else {
+    initLanding();
 
-document.addEventListener('DOMContentLoaded', function(){
-    populateCurrencySelect(document.getElementById('step-currency'));
-    populateCurrencySelect(document.getElementById('profile-currency'));
-    eventDelegation('js-wizard__body');
-    let initialized = false;
-    onAuthStateChanged(auth, (user) => {
-        if (user) {
-            if (initialized) return;
-            initialized = true;
-            showToast("successfully logging in");
-            initLoggedInApp(user);
-        } else {
-            document.body.classList.remove('is-booting');
-            document.getElementById('pos-app').classList.remove('is-active');
-            const wizard = document.getElementById('setup-wizard');
-            wizard.classList.remove('is-hidden');
-            wizard.classList.add('is-active');
-        }
+    document.addEventListener('DOMContentLoaded', function(){
+        populateCurrencySelect(document.getElementById('step-currency'));
+        populateCurrencySelect(document.getElementById('profile-currency'));
+        eventDelegation('js-wizard__body');
+        let initialized = false;
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                if (initialized) return;
+                initialized = true;
+                showToast("successfully logging in");
+                initLoggedInApp(user);
+            } else {
+                document.body.classList.remove('is-booting');
+                document.getElementById('pos-app').classList.remove('is-active');
+                const wizard = document.getElementById('setup-wizard');
+                wizard.classList.remove('is-hidden');
+                wizard.classList.add('is-active');
+            }
+        });
+        modal_handler();// Open and close modal controller
     });
-    modal_handler();// Open and close modal controller
-});
+}

@@ -28,6 +28,7 @@
     "jsbarcode": "^3.12.3",
     "nodemailer": "^7.0.12",
     "otp-generator": "^4.0.1",
+    "qrcode": "^1.5.4",
     "vite": "^6.4.1",
     "xlsx-js-style": "^1.2.0"
   },

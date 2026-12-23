@@ -11,3 +11,4 @@ export function lazyLib(load) {
 
 export const loadChart = lazyLib(async () => (await import('chart.js/auto')).default);
 export const loadJsBarcode = lazyLib(async () => (await import('jsbarcode')).default);
+export const loadQrCode = lazyLib(async () => (await import('qrcode')).default);

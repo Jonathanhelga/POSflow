@@ -1,6 +1,8 @@
 import { auth, loginUser, signInWithToken, submitSettingsData, fetchUserProfile } from "./firebase";
+import { appCheckHeaders } from "./app_check";
 import { showToast } from "./toast";
-const SERVER_URL = import.meta.env.VITE_SERVER_URL;
+import { serverUrl } from "./server_url";
+const SERVER_URL = serverUrl();
 let emailFinal = '';
 let passFinal = '';
 let otpAttempts = 0;
@@ -110,7 +112,7 @@ function ifButtonIsClicked(){
         try {
             const response = await fetch(`${SERVER_URL}/api/send-otp`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...await appCheckHeaders() },
                 body: JSON.stringify({ email: emailFinal })
             });
             const data = await response.json();
@@ -149,7 +151,7 @@ function ifButtonIsClicked(){
             // OTP is verified server-side, never compare it on the frontend.
             const verifyResponse = await fetch(`${SERVER_URL}/api/verify-otp`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...await appCheckHeaders() },
                 body: JSON.stringify({ email: emailFinal, otp: verificationInput, password: passFinal })
             });
 
