@@ -1,113 +1,242 @@
-/* Public catalog (/m/{shopId}). Soft menu: warm paper, no till borders.
-   Colors are fixed here so the till's dark theme does not restyle a customer's phone. */
+/* Public catalog (/m/{shopId}). Warm paper, no cards and no shadows: the photos carry the page.
+   Colors are fixed here so the till's dark theme does not restyle a customer's phone.
+   The page color is repeated in index.html (theme-color and boot styles). */
 
 html.is-catalog,
 body.is-catalog {
-    background: #f7f3ea;
+    margin: 0;
+    background: #faf8f3;
 }
 
 .m-page {
+    --m-bg: #faf8f3;
+    --m-ink: #1f2937;
+    --m-muted: #6b7280;
+    --m-line: #e9e4d9;
+    --m-photo: #f0ebe0;
+    --m-width: 64rem;
+
     display: none;
     min-height: 100vh;
     box-sizing: border-box;
-    padding: 1.75rem 1.15rem 2.5rem;
-    background: #f7f3ea;
-    color: #1f2937;
+    padding: 1.75rem 0 3rem;
+    background: var(--m-bg);
+    color: var(--m-ink);
+    color-scheme: light;
 }
 
-body.is-catalog .m-page {
+.m-page--row {
+    --m-width: 40rem;
+}
+
+body.is-catalog .m-page:not([hidden]) {
     display: block;
 }
 
 .m-page__header,
+.m-tools,
 .m-list {
-    width: min(24.5rem, 100%);
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--m-width);
     margin-inline: auto;
+    padding-inline: 1rem;
+}
+
+.m-page__header {
+    padding-bottom: 0.75rem;
 }
 
 .m-page__name {
-    margin: 0 0 1rem;
-    font-size: 1.7rem;
+    margin: 0;
+    font-size: 1.6rem;
     font-weight: 700;
     letter-spacing: -0.03em;
-    line-height: 1.15;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
 }
 
-.m-list {
+.m-page__count {
+    margin: 0.25rem 0 0;
+    font-size: 0.875rem;
+    color: var(--m-muted);
+}
+
+.m-page__count:empty {
+    display: none;
+}
+
+/* Search and categories */
+
+.m-tools {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     display: flex;
     flex-direction: column;
-    gap: 0.875rem;
+    gap: 0.625rem;
+    padding-block: 0.5rem 0.75rem;
+    background: var(--m-bg);
 }
 
-.m-list--row {
+.m-tools[hidden],
+.m-search[hidden],
+.m-chips[hidden] {
+    display: none;
+}
+
+/* 16px: iPhone Safari zooms the page when a focused input is smaller. */
+.m-search {
+    box-sizing: border-box;
+    width: 100%;
+    height: 2.75rem;
+    padding: 0 0.875rem;
+    border: 1px solid var(--m-line);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--m-ink);
+    font-size: 16px;
+    appearance: none;
+}
+
+.m-search::placeholder {
+    color: var(--m-muted);
+    opacity: 1;
+}
+
+/* Runs to the screen edges, so a cut-off chip shows that the row scrolls. */
+.m-chips {
+    display: flex;
+    gap: 0.5rem;
+    margin-inline: -1rem;
+    padding: 3px 1rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.m-chips::-webkit-scrollbar {
+    display: none;
+}
+
+.m-chip {
+    flex: 0 0 auto;
+    height: 2.5rem;
+    padding: 0 1rem;
+    border: 1px solid var(--m-line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--m-ink);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.m-chip[aria-pressed="true"] {
+    border-color: var(--m-ink);
+    background: var(--m-ink);
+    color: var(--m-bg);
+}
+
+.m-search:focus-visible,
+.m-chip:focus-visible,
+.m-card__desc:focus-visible {
+    outline: 2px solid var(--m-ink);
+    outline-offset: 1px;
+}
+
+/* Items */
+
+.m-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem 0.875rem;
+    padding-top: 1rem;
+}
+
+.m-list::before {
+    content: "";
+    grid-column: 1 / -1;
+    height: 1px;
+    margin-bottom: -0.5rem;
+    background: var(--m-line);
+}
+
+.m-tools:not([hidden]) + .m-list {
+    padding-top: 0;
+}
+
+@media (min-width: 640px) {
+    .m-list {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        column-gap: 1.25rem;
+    }
+}
+
+@media (min-width: 960px) {
+    .m-list {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.m-page--row .m-list {
+    grid-template-columns: minmax(0, 1fr);
     gap: 0;
 }
 
+.m-page--row .m-list::before {
+    margin-bottom: 0;
+}
+
 .m-status {
-    margin: 2rem 0 0;
+    grid-column: 1 / -1;
+    margin: 2.5rem 0;
     text-align: center;
-    color: #6b7280;
+    color: var(--m-muted);
     font-size: 0.95rem;
 }
 
 .m-card {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    border: 0;
-    border-radius: 18px;
-    background: #fff;
-    box-shadow: 0 10px 28px rgba(60, 40, 20, 0.08);
+    min-width: 0;
 }
 
 .m-card--row {
-    flex-direction: row;
+    display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.75rem 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    border-bottom: 1px solid rgba(31, 41, 55, 0.08);
+    gap: 0.875rem;
+    padding: 0.875rem 0;
+    border-bottom: 1px solid var(--m-line);
 }
 
-.m-list--row .m-card--row:last-child {
+.m-card--row:last-child {
     border-bottom: 0;
 }
 
 .m-card__media {
-    position: relative;
-    flex: 0 0 auto;
-    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     aspect-ratio: 1 / 1;
     overflow: hidden;
-    background: #efe8dc;
+    border-radius: 12px;
+    background: var(--m-photo);
 }
 
 .m-card--row .m-card__media {
-    width: 4.75rem;
-    height: 4.75rem;
-    aspect-ratio: auto;
-    border-radius: 14px;
+    flex: 0 0 4.75rem;
 }
 
-.m-card__soldout {
-    position: absolute;
-    left: 0.75rem;
-    bottom: 0.75rem;
-    padding: 0.25rem 0.5rem;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: #92400e;
-    background: #fef3c7;
+.m-card__initial {
+    font-size: 2.25rem;
+    font-weight: 500;
+    color: #a39a88;
 }
 
-.m-card--row .m-card__soldout {
-    left: 0.35rem;
-    bottom: 0.35rem;
-    padding: 0.12rem 0.35rem;
-    font-size: 0.62rem;
+.m-card--row .m-card__initial {
+    font-size: 1.5rem;
+}
+
+.m-card--soldout .m-card__media > * {
+    opacity: 0.45;
 }
 
 .m-card__body {
@@ -115,7 +244,7 @@ body.is-catalog .m-page {
     flex-direction: column;
     gap: 0.15rem;
     min-width: 0;
-    padding: 0.85rem 0.9rem 1rem;
+    padding-top: 0.625rem;
 }
 
 .m-card--row .m-card__body {
@@ -123,44 +252,81 @@ body.is-catalog .m-page {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 0.75rem;
-    row-gap: 0.15rem;
     align-items: baseline;
-    padding: 0;
+    padding-top: 0;
 }
 
-.m-card__name,
-.m-card__price {
-    margin: 0;
-    font-size: 1.05rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    line-height: 1.3;
-    color: #1f2937;
+.m-card--row .m-card__body > * {
+    grid-column: 1 / -1;
 }
 
 .m-card--row .m-card__name {
     grid-column: 1;
-    grid-row: 1;
-    font-size: 1rem;
 }
 
 .m-card--row .m-card__price {
     grid-column: 2;
-    grid-row: 1;
-    font-size: 1rem;
-    font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 
+.m-card__name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 500;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.m-card__price {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+}
+
+.m-card__soldout,
 .m-card__qty,
 .m-card__desc {
     margin: 0;
-    font-size: 0.84rem;
+    font-size: 0.8125rem;
     line-height: 1.4;
-    color: #6b7280;
+    color: var(--m-muted);
+    overflow-wrap: anywhere;
 }
 
-.m-card--row .m-card__qty,
-.m-card--row .m-card__desc {
-    grid-column: 1 / -1;
+.m-card__soldout {
+    font-weight: 500;
+}
+
+.m-card__desc--clamped {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+}
+
+.m-card__desc--clamped:disabled {
+    cursor: default;
+}
+
+.m-card__desc-text {
+    display: block;
+}
+
+.m-card__desc--clamped[aria-expanded="false"] .m-card__desc-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
 }

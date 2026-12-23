@@ -15,7 +15,7 @@ import {
 } from './item_image';
 import { formatCurrency, getCurrencySymbol } from './formatCurrency';
 import { isStockTracked } from './item_type';
-import { readPublicSettings, publicSettingsFromForm, normalizeCardLayout, savedCatalogCardLayout } from './catalog_public';
+import { readPublicSettings, publicSettingsFromForm, normalizeCardLayout, savedCatalogCardLayout, itemInitial } from './catalog_public';
 
 const CARD_LAYOUT_KEY = 'cc-preview-layout';
 let ownerUid = null;
@@ -193,6 +193,7 @@ function refreshPreview() {
 
     const soldOut = document.getElementById('cc-preview-soldout');
     soldOut.classList.toggle('is-hidden', !settings.soldOut);
+    card.classList.toggle('is-soldout', settings.soldOut);
 
     // Media box always stays — Photo off (or no image) keeps the empty slot so cards match.
     const img = document.getElementById('cc-preview-img');
@@ -211,6 +212,7 @@ function refreshPreview() {
         img.hidden = true;
         img.removeAttribute('src');
         empty.hidden = false;
+        empty.textContent = itemInitial(item.itemName);
     }
     setCropEditable(canCrop);
 }

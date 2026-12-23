@@ -34,6 +34,13 @@ function httpsUrl(value) {
     return typeof value === 'string' && value.startsWith('https://') ? value : null;
 }
 
+// Same two stored shapes as src/item_categories.js: `categories[]`, or the older `category` string.
+function publicCategories(data) {
+    const raw = Array.isArray(data?.categories) ? data.categories : [data?.category];
+    const names = raw.filter((name) => typeof name === 'string').map((name) => name.trim()).filter(Boolean);
+    return [...new Set(names)];
+}
+
 // null when the item is not listed. Listed items keep only the fields their flags allow.
 function publicCatalogItem(id, data) {
     const flags = readFlags(data);
@@ -44,6 +51,9 @@ function publicCatalogItem(id, data) {
         name: typeof data?.itemName === 'string' ? data.itemName.trim() : '',
         soldOut: flags.soldOut,
     };
+
+    const categories = publicCategories(data);
+    if (categories.length > 0) {item.categories = categories;}
 
     if (flags.showPrice) {
         const price = Number(data?.sellPrice);

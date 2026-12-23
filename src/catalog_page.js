@@ -3,7 +3,9 @@
 import { applyCrop } from './item_image';
 import { formatCurrency, getCurrencySymbol } from './formatCurrency';
 import { serverUrl } from './server_url';
+import { itemInitial } from './catalog_public';
 
+const SEARCH_MIN_ITEMS = 8; // a catalog this small is read faster than it is searched
 const SHOP_PATH_RE = /^\/m\/([A-Za-z0-9]{20,128})\/?$/;
 
 export function catalogShopId(pathname) {
@@ -24,64 +26,98 @@ function setStatus(list, text) {
     list.appendChild(message);
 }
 
-function soldOutBadge() {
-    const badge = document.createElement('span');
-    badge.className = 'm-card__soldout';
-    badge.textContent = 'Sold out';
-    return badge;
+function textLine(tag, className, text) {
+    const el = document.createElement(tag);
+    el.className = className;
+    el.textContent = text;
+    return el;
+}
+
+// Category names used by these items, A to Z.
+export function catalogCategories(items) {
+    const names = new Set(items.flatMap((item) => item.categories ?? []));
+    return [...names].sort((a, b) => a.localeCompare(b));
+}
+
+// An empty query or category does not filter.
+export function filterCatalog(items, { query = '', category = '' } = {}) {
+    const q = query.trim().toLowerCase();
+    return items.filter((item) => {
+        if (category && !(item.categories ?? []).includes(category)) return false;
+        return !q || [item.name, item.description].some((text) => (text ?? '').toLowerCase().includes(q));
+    });
 }
 
 function renderMedia(item) {
     const media = document.createElement('div');
     media.className = 'm-card__media';
-    if (item.imageUrl) {
-        const img = document.createElement('img');
-        img.className = 'c-cropped-img';
-        img.alt = item.name || '';
-        img.src = item.imageUrl;
-        applyCrop(img, item.imageCrop);
-        media.appendChild(img);
+    const initial = textLine('span', 'm-card__initial', itemInitial(item.name));
+    initial.setAttribute('aria-hidden', 'true');
+    if (!item.imageUrl) {
+        media.appendChild(initial);
+        return media;
     }
-    if (item.soldOut) media.appendChild(soldOutBadge());
+    const img = document.createElement('img');
+    img.className = 'c-cropped-img';
+    img.alt = item.name || '';
+    img.loading = 'lazy';
+    img.addEventListener('error', () => img.replaceWith(initial), { once: true });
+    img.src = item.imageUrl;
+    applyCrop(img, item.imageCrop);
+    media.appendChild(img);
     return media;
+}
+
+// The grid cuts the text to two lines, and a tap opens it. Rows have room for all of it.
+function renderDescription(text, layout) {
+    if (layout === 'row') return textLine('p', 'm-card__desc', text);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'm-card__desc m-card__desc--clamped';
+    button.setAttribute('aria-expanded', 'false');
+    button.appendChild(textLine('span', 'm-card__desc-text', text));
+    button.addEventListener('click', () => button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true')));
+    return button;
+}
+
+// A description that already fits has nothing to open, so its button is turned off.
+function updateDescriptionButtons() {
+    document.querySelectorAll('#m-list .m-card__desc--clamped[aria-expanded="false"]').forEach((button) => {
+        const text = button.firstElementChild;
+        button.disabled = text.scrollHeight <= text.clientHeight + 1;
+    });
 }
 
 function renderItem(item, currency, layout) {
     const card = document.createElement('article');
-    card.className = layout === 'row' ? 'm-card m-card--row' : 'm-card';
+    card.className = 'm-card';
+    card.classList.toggle('m-card--row', layout === 'row');
+    card.classList.toggle('m-card--soldout', item.soldOut === true);
     card.appendChild(renderMedia(item));
 
     const body = document.createElement('div');
     body.className = 'm-card__body';
-
-    const name = document.createElement('h2');
-    name.className = 'm-card__name';
-    name.textContent = item.name || 'Item';
-    body.appendChild(name);
-
-    if (item.price != null) {
-        const price = document.createElement('p');
-        price.className = 'm-card__price';
-        price.textContent = `${getCurrencySymbol(currency)} ${formatCurrency(item.price, currency)}`;
-        body.appendChild(price);
-    }
-
-    if (item.qty != null) {
-        const qty = document.createElement('p');
-        qty.className = 'm-card__qty';
-        qty.textContent = item.unit ? `${item.qty} ${item.unit}` : String(item.qty);
-        body.appendChild(qty);
-    }
-
-    if (item.description) {
-        const desc = document.createElement('p');
-        desc.className = 'm-card__desc';
-        desc.textContent = item.description;
-        body.appendChild(desc);
-    }
-
+    body.appendChild(textLine('h2', 'm-card__name', item.name || 'Item'));
+    if (item.price != null) body.appendChild(textLine('p', 'm-card__price', `${getCurrencySymbol(currency)} ${formatCurrency(item.price, currency)}`));
+    if (item.soldOut) body.appendChild(textLine('p', 'm-card__soldout', 'Sold out'));
+    if (item.qty != null) body.appendChild(textLine('p', 'm-card__qty', item.unit ? `${item.qty} ${item.unit}` : String(item.qty)));
+    if (item.description) body.appendChild(renderDescription(item.description, layout));
     card.appendChild(body);
     return card;
+}
+
+function renderChips(container, categories, onChoose) {
+    const chips = ['', ...categories].map((category) => {
+        const chip = textLine('button', 'm-chip', category || 'All');
+        chip.type = 'button';
+        chip.setAttribute('aria-pressed', String(category === ''));
+        chip.addEventListener('click', () => {
+            chips.forEach((other) => other.setAttribute('aria-pressed', String(other === chip)));
+            onChoose(category);
+        });
+        return chip;
+    });
+    container.replaceChildren(...chips);
 }
 
 export function showCatalog(payload) {
@@ -89,18 +125,47 @@ export function showCatalog(payload) {
     const items = Array.isArray(payload?.items) ? payload.items : [];
     const name = shop.name || 'Catalog';
     document.title = name;
-    const heading = document.getElementById('m-shop-name');
-    heading.textContent = name;
+    document.getElementById('m-shop-name').textContent = name;
+    document.getElementById('catalog-page').classList.toggle('m-page--row', shop.cardLayout === 'row');
 
     const list = document.getElementById('m-list');
-    list.classList.toggle('m-list--row', shop.cardLayout === 'row');
     if (items.length === 0) {
         setStatus(list, 'Nothing is listed yet.');
         return;
     }
-    const frag = document.createDocumentFragment();
-    items.forEach((item) => frag.appendChild(renderItem(item, shop.currency || 'IDR', shop.cardLayout)));
-    list.replaceChildren(frag);
+
+    // Each card is built once, so filtering does not load its photo again.
+    const cards = new Map(items.map((item) => [item, renderItem(item, shop.currency || 'IDR', shop.cardLayout)]));
+    const count = document.getElementById('m-count');
+    const tools = document.getElementById('m-tools');
+    const search = document.getElementById('m-search');
+    const chips = document.getElementById('m-chips');
+    const categories = catalogCategories(items);
+    const filter = { query: '', category: '' };
+
+    function draw() {
+        const visible = filterCatalog(items, filter);
+        count.textContent = `${visible.length} ${visible.length === 1 ? 'item' : 'items'}`;
+        if (visible.length === 0) {setStatus(list, 'No items found.');}
+        else {list.replaceChildren(...visible.map((item) => cards.get(item)));}
+        updateDescriptionButtons();
+    }
+
+    // New results start at the top of the list, also when the customer had scrolled down.
+    function applyFilter(change) {
+        Object.assign(filter, change);
+        draw();
+        const listTop = tools.previousElementSibling.offsetTop + tools.previousElementSibling.offsetHeight;
+        if (window.scrollY > listTop) window.scrollTo(0, listTop);
+    }
+
+    search.hidden = items.length <= SEARCH_MIN_ITEMS;
+    chips.hidden = categories.length < 2;
+    tools.hidden = search.hidden && chips.hidden;
+    search.addEventListener('input', () => applyFilter({ query: search.value }));
+    renderChips(chips, categories, (category) => applyFilter({ category }));
+    draw();
+    new ResizeObserver(updateDescriptionButtons).observe(list);
 }
 
 async function loadCatalog(shopId) {

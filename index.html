@@ -18,14 +18,14 @@
           document.documentElement.classList.add('is-catalog');
         }
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.content = catalog ? '#f7f3ea' : (theme === 'dark' ? '#0f172a' : '#FAFAF7');
+        if (meta) meta.content = catalog ? '#faf8f3' : (theme === 'dark' ? '#0f172a' : '#FAFAF7');
       })();
     </script>
     <!-- I place the styling inside the html not separately so that it paints before the main bundle loads (Flash of Unstyled Content prevention) -->
     <style>
       body.is-booting #js-landing { display: none; }
       html.is-catalog,
-      html.is-catalog body { background: #f7f3ea; }
+      html.is-catalog body { background: #faf8f3; }
       html.is-catalog .c-boot-splash,
       html.is-catalog #js-landing,
       html.is-catalog #pos-app,
@@ -40,7 +40,7 @@
         align-items: center;
         justify-content: center;
         gap: 1rem;
-        background: #f7f3ea;
+        background: #faf8f3;
         color: #6b7280;
         font-family: Geist, ui-sans-serif, system-ui, sans-serif;
         font-size: 0.95rem;
@@ -1140,19 +1140,12 @@
                     <article id="cc-preview-card" class="cc-preview-card">
                       <div class="cc-preview-card__media" id="cc-preview-media" aria-label="Photo crop. Drag or use the arrow keys to move the photo.">
                         <img id="cc-preview-img" class="c-cropped-img cc-preview-card__img" alt="" draggable="false" hidden />
-                        <div id="cc-preview-media-empty" class="cc-preview-card__media-empty" aria-hidden="true">
-                          <svg class="cc-preview-card__media-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                            <path d="M21 8 12 3 3 8v8l9 5 9-5z"/>
-                            <path d="m3 8 9 5 9-5"/>
-                            <path d="M12 13v8"/>
-                            <path d="m7.5 5.5 9 5"/>
-                          </svg>
-                        </div>
-                        <span id="cc-preview-soldout" class="cc-preview-card__soldout is-hidden">Sold out</span>
+                        <div id="cc-preview-media-empty" class="cc-preview-card__media-empty" aria-hidden="true"></div>
                       </div>
                       <div class="cc-preview-card__body">
                         <h3 class="cc-preview-card__name" id="cc-preview-name">—</h3>
                         <p class="cc-preview-card__price" id="cc-preview-price"></p>
+                        <p id="cc-preview-soldout" class="cc-preview-card__soldout is-hidden">Sold out</p>
                         <p class="cc-preview-card__qty" id="cc-preview-qty"></p>
                         <p class="cc-preview-card__desc" id="cc-preview-desc"></p>
                       </div>
@@ -2036,7 +2029,12 @@
     <div id="catalog-page" class="m-page" hidden>
       <header class="m-page__header">
         <h1 class="m-page__name" id="m-shop-name"></h1>
+        <p class="m-page__count" id="m-count" role="status"></p>
       </header>
+      <div id="m-tools" class="m-tools" hidden>
+        <input type="search" id="m-search" class="m-search" placeholder="Search items" aria-label="Search items" autocomplete="off" enterkeyhint="search" hidden>
+        <div id="m-chips" class="m-chips" role="group" aria-label="Categories" hidden></div>
+      </div>
       <div id="m-list" class="m-list"></div>
     </div>
 </body>

@@ -95,6 +95,26 @@ describe('publicCatalogItem', () => {
     });
 });
 
+describe('publicCatalogItem categories', () => {
+    const categoriesOf = (fields) => publicCatalogItem('x', { itemName: 'X', public: { listed: true }, ...fields })?.categories;
+
+    it('reads the list and the older single category', () => {
+        expect(categoriesOf({ categories: ['Coffee', 'Cold'] })).toEqual(['Coffee', 'Cold']);
+        expect(categoriesOf({ category: 'Food' })).toEqual(['Food']);
+        expect(categoriesOf({ categories: [], category: 'Food' })).toBeUndefined();
+    });
+
+    it('drops blanks, duplicates and values that are not text', () => {
+        expect(categoriesOf({ categories: [' Coffee ', 'Coffee', '', '  ', null, 7, { name: 'Tea' }] })).toEqual(['Coffee']);
+    });
+
+    it('leaves the field out when there is no category', () => {
+        const item = publicCatalogItem('x', { itemName: 'X', public: { listed: true } });
+        expect(item).not.toHaveProperty('categories');
+        expect(categoriesOf({ category: 42 })).toBeUndefined();
+    });
+});
+
 describe('publicCatalogShop', () => {
     it('returns the public shop fields and defaults the rest', () => {
         expect(publicCatalogShop({

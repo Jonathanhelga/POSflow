@@ -23,6 +23,9 @@ export function readPublicSettings(item) {
     };
 }
 
+// Shown in the photo box of an item that has no photo.
+export function itemInitial(name) {return (Array.from(String(name ?? '').trim())[0] ?? '').toLocaleUpperCase();}
+
 export function normalizeCardLayout(value) {
     return value === 'row' ? 'row' : 'column';
 }
