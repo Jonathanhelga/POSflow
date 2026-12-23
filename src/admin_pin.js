@@ -1,8 +1,9 @@
 import { toggleModal } from './modal-handler';
 import { showToast } from "./toast";
 import { appCheckHeaders } from './app_check';
+import { serverUrl } from './server_url';
 
-const SERVER_URL = import.meta.env.VITE_SERVER_URL;
+const SERVER_URL = serverUrl();
 
 let currentUser = null;
 let isChangingPin = false;

@@ -5,8 +5,9 @@ import { isPromoExpired } from "./promo";
 import { isValidPaymentMethod, DEFAULT_PAYMENT_METHOD } from "./payment_methods";
 import { isStockTracked, checkoutInventoryUpdate } from "./item_type";
 import { initAppCheck, appCheckHeaders } from "./app_check";
+import { serverUrl } from "./server_url";
 
-const SERVER_URL = import.meta.env.VITE_SERVER_URL;
+const SERVER_URL = serverUrl();
 
 // Best-effort server-authoritative "now" for promo-expiry checks at checkout,
 // so a wrong/rolled-back device clock can't be used to redeem an expired

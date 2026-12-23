@@ -10,6 +10,7 @@ const { requireAppCheck } = require('./requireAppCheck');
 const { deleteInventoryItem, deleteOrder } = require('./adminDeletes');
 const { MAX_IMAGE_BYTES, imageTypeFromBytes, newImagePath, publicImageUrl, isOwnedImagePath } = require('./itemImage');
 const { isCatalogShopId, publicCatalogItem, publicCatalogShop } = require('./catalogPublic');
+const { isAllowedOrigin } = require('./corsOrigins');
 
 // Same bucket as storageBucket in src/firebase.js.
 const STORAGE_BUCKET = 'minipos-d9d92.firebasestorage.app';
@@ -96,7 +97,17 @@ const allowedOrigins = process.env.CORS_ORIGINS
         'http://localhost:5173',
     ];
 
-app.use(cors({ origin: allowedOrigins, methods: ['POST', 'GET'] }));
+// Local dev only: allow the page when it is opened as localhost, 127.0.0.1, or
+// this Mac's network address. Cloud Run always sets K_SERVICE, so the deployed
+// API stays on the list above.
+const allowPrivateDev = !process.env.K_SERVICE && !process.env.CORS_ORIGINS;
+
+app.use(cors({
+    origin(origin, callback) {
+        callback(null, isAllowedOrigin(origin, allowedOrigins, allowPrivateDev));
+    },
+    methods: ['POST', 'GET'],
+}));
 app.use(express.json());
 // below, it adds the real caller's IP not the google frontend server IP 
 app.set('trust proxy', 1);

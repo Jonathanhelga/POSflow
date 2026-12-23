@@ -2,6 +2,7 @@
 
 import { applyCrop } from './item_image';
 import { formatCurrency, getCurrencySymbol } from './formatCurrency';
+import { serverUrl } from './server_url';
 
 const SHOP_PATH_RE = /^\/m\/([A-Za-z0-9]{20,128})\/?$/;
 
@@ -30,27 +31,28 @@ function soldOutBadge() {
     return badge;
 }
 
-function renderItem(item, currency, layout) {
-    const card = document.createElement('article');
-    card.className = layout === 'row' ? 'm-card m-card--row' : 'm-card';
-
+function renderMedia(item) {
+    const media = document.createElement('div');
+    media.className = 'm-card__media';
     if (item.imageUrl) {
-        const media = document.createElement('div');
-        media.className = 'm-card__media';
         const img = document.createElement('img');
         img.className = 'c-cropped-img';
         img.alt = item.name || '';
         img.src = item.imageUrl;
         applyCrop(img, item.imageCrop);
         media.appendChild(img);
-        if (item.soldOut) {media.appendChild(soldOutBadge());}
-        card.appendChild(media);
     }
+    if (item.soldOut) media.appendChild(soldOutBadge());
+    return media;
+}
+
+function renderItem(item, currency, layout) {
+    const card = document.createElement('article');
+    card.className = layout === 'row' ? 'm-card m-card--row' : 'm-card';
+    card.appendChild(renderMedia(item));
 
     const body = document.createElement('div');
     body.className = 'm-card__body';
-
-    if (!item.imageUrl && item.soldOut) {body.appendChild(soldOutBadge());}
 
     const name = document.createElement('h2');
     name.className = 'm-card__name';
@@ -103,7 +105,7 @@ export function showCatalog(payload) {
 
 async function loadCatalog(shopId) {
     const list = document.getElementById('m-list');
-    const base = String(import.meta.env.VITE_SERVER_URL || '').replace(/\/$/, '');
+    const base = serverUrl();
     if (!base) {
         setStatus(list, 'This catalog is not available right now.');
         return;

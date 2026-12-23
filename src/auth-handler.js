@@ -1,7 +1,8 @@
 import { auth, loginUser, signInWithToken, submitSettingsData, fetchUserProfile } from "./firebase";
 import { appCheckHeaders } from "./app_check";
 import { showToast } from "./toast";
-const SERVER_URL = import.meta.env.VITE_SERVER_URL;
+import { serverUrl } from "./server_url";
+const SERVER_URL = serverUrl();
 let emailFinal = '';
 let passFinal = '';
 let otpAttempts = 0;
