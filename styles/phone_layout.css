@@ -32,8 +32,11 @@
     .c-search { flex: 1 1 220px; }
     .item-search { width: 100%; font-size: 16px; }   /* iOS zooms the page into an input below 16px */
 
-    .c-sort-bar { flex-wrap: nowrap; flex-shrink: 0; overflow-x: auto; padding: 0; margin-bottom: 0.4rem; scrollbar-width: none; }
+    .c-sort-bar { flex-wrap: nowrap; flex-shrink: 0; padding: 0; margin-bottom: 0.4rem; }
+    .c-sort-bar__sorts,
+    .c-sort-bar__categories { scrollbar-width: none; }
     .c-sort-bar__btn { flex-shrink: 0; white-space: nowrap; }
+    .c-sort-bar__categories { flex: 1 1 8rem; min-width: 6rem; max-width: 100%; }
 
     /* Button Layout sizes are chosen on a big screen. These limits keep at least two buttons per row. */
     #item-grid { grid-template-columns: repeat(auto-fill, minmax(min(var(--btn-min-w, 140px), calc(50% - 6px)), 1fr)); gap: min(var(--btn-gap, 40px), 12px); padding: 4px 0; }

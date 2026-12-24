@@ -2001,10 +2001,12 @@
         </header>
 
         <div class="c-sort-bar">
-          <button type="button" class="c-sort-bar__btn is-active" data-sort="color">Sort By Color (Default)</button>
-          <button type="button" class="c-sort-bar__btn" data-sort="name">Name A→Z</button>
-          <button type="button" class="c-sort-bar__btn" data-sort="price">Price ↑</button>
-          <button type="button" class="c-sort-bar__btn" data-sort="stock">Stock ↑</button>
+          <div class="c-sort-bar__sorts">
+            <button type="button" class="c-sort-bar__btn is-active" data-sort="color">Sort By Color (Default)</button>
+            <button type="button" class="c-sort-bar__btn" data-sort="name">Name A→Z</button>
+            <button type="button" class="c-sort-bar__btn" data-sort="price">Price ↑</button>
+            <button type="button" class="c-sort-bar__btn" data-sort="stock">Stock ↑</button>
+          </div>
           <span class="c-sort-bar__divider" id="js-sort-bar-divider" hidden></span>
           <div class="c-sort-bar__categories" id="js-category-filters"></div>
           <button type="button" id="js-grid-layout-open" class="c-sort-bar__btn c-sort-bar__btn--layout">

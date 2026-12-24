@@ -216,6 +216,7 @@
     flex-direction: column;
     padding: var(--pos-padding);
     width: 70%;
+    min-width: 0;
     box-sizing: border-box;
     z-index: 10;
     background-color: var(--clr-bg-surface);
@@ -270,19 +271,31 @@
 /* — Sort bar — */
 .c-sort-bar {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 0.6rem;
+    min-width: 0;
     padding: 0 var(--pos-padding);
     margin-bottom: 1rem;
 }
+.c-sort-bar__sorts {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.6rem;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+}
 .c-sort-bar__btn {
+    flex-shrink: 0;
     padding: 8px 16px;
     border: 2px solid var(--clr-border);
     border-radius: 100px;
     background-color: var(--clr-bg-surface);
     font-size: 14px;
     color: var(--clr-text-primary);
+    white-space: nowrap;
     cursor: pointer;
     transition: all 0.2s ease;
 }
@@ -297,19 +310,32 @@
 }
 /* Visual separator between the sort badges and the category-filter badges. */
 .c-sort-bar__divider {
+    flex-shrink: 0;
     align-self: stretch;
     width: 1px;
     min-height: 1.5rem;
     margin: 0 0.2rem;
     background-color: var(--clr-border);
 }
-/* Dissolve the wrapper so its badges become flex children of the sort bar,
-   inheriting the same gap and wrapping behaviour. */
+/* Width-limited strip: chips stay on one row and scroll sideways inside this box. */
 .c-sort-bar__categories {
-    display: contents;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.6rem;
+    flex: 1 1 8rem;
+    min-width: 8rem;
+    max-width: 100%;
+    overflow-x: auto;
 }
-/* "Button Layout" opener (src/grid_layout_ui.js): pushed to the right end of the sort bar. */
-.c-sort-bar__btn--layout { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+/* "Button Layout" opener (src/grid_layout_ui.js): stays on the right end of the row. */
+.c-sort-bar__btn--layout {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+}
 .c-sort-bar__btn--layout svg { width: 16px; height: 16px; }
 
 /* — Feature Buttons (Add New Item, Other Features) — */
