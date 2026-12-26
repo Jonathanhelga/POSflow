@@ -11,6 +11,7 @@ const { deleteInventoryItem, deleteOrder } = require('./adminDeletes');
 const { MAX_IMAGE_BYTES, imageTypeFromBytes, newImagePath, publicImageUrl, isOwnedImagePath } = require('./itemImage');
 const { isCatalogShopId, publicCatalogItem, publicCatalogShop } = require('./catalogPublic');
 const { isAllowedOrigin } = require('./corsOrigins');
+const { completeGoogleSignIn } = require('./googleSignIn');
 
 // Same bucket as storageBucket in src/firebase.js.
 const STORAGE_BUCKET = 'minipos-d9d92.firebasestorage.app';
@@ -41,6 +42,14 @@ const verifyOtpLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 10,                   // 10 verification attempts per IP per window
     message: { error: "Too many verification attempts. Please try again in 15 minutes." },
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
+const googleSignInLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    message: { error: "Too many Google sign-in attempts. Please try again in 15 minutes." },
     standardHeaders: true,
     legacyHeaders: false,
 });
@@ -172,8 +181,8 @@ app.post('/api/verify-otp', verifyOtpLimiter, requireAppCheck, async (req, res) 
             return res.status(400).json({ error: "Incorrect code" });
         }
 
-        // The account is created here and nowhere else, so a correct OTP is the
-        // only way to get one. Client-side sign-up is disabled in the Firebase console.
+        // Email accounts are created here after a correct OTP. Google accounts are created in /api/google-signin.
+        // Client-side sign-up stays disabled in the Firebase console.
         const user = await admin.auth().createUser({ email: normalizedEmail, password, emailVerified: true });
         let token;
         try {
@@ -191,6 +200,17 @@ app.post('/api/verify-otp', verifyOtpLimiter, requireAppCheck, async (req, res) 
         }
         console.error("Failed to verify OTP:", error);
         res.status(500).json({ error: "Failed to verify code" });
+    }
+});
+
+app.post('/api/google-signin', googleSignInLimiter, requireAppCheck, async (req, res) => {
+    try {
+        const result = await completeGoogleSignIn({ idToken: req.body?.idToken, auth: admin.auth() });
+        res.status(200).json(result);
+    } catch (error) {
+        if (error.status) { return res.status(error.status).json({ error: error.message }); }
+        console.error("Failed to sign in with Google:", error);
+        res.status(500).json({ error: "Failed to sign in with Google" });
     }
 });
 

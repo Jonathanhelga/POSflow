@@ -1,5 +1,6 @@
 import { initUserLogin, initSignUpLogic } from "./auth-handler";
-import { auth } from "./firebase";
+import { auth, LogOutUser } from "./firebase";
+import { showToast } from "./toast";
 
 function controlSignUpWizardPageDirection(){
     const buttonPrev = document.getElementById('js-setup-prev');
@@ -70,6 +71,23 @@ function controlSignUpWizard(){
     document.getElementById('js-setup-step-title').style.display = 'block';
 }
 
+// Steps 2 to 4 run on an account that already exists and step 1 is locked, so the
+// header is the only place that can say which account that is.
+function renderWizardAccount(targetView){
+    const email = targetView === 'signUp' ? (auth.currentUser?.email || '') : '';
+    document.getElementById('js-wizard-account-email').textContent = email;
+    document.getElementById('js-wizard-account').hidden = !email;
+}
+
+export function initWizardAccountSwitch(){
+    const button = document.getElementById('js-wizard-switch-account');
+    button.addEventListener('click', async () => {
+        button.disabled = true;
+        try { await LogOutUser(); window.location.reload(); }
+        catch { button.disabled = false; showToast('Could not sign out. Please try again.', 'error'); }
+    });
+}
+
 export function switchView(targetView){
     const container = document.getElementById('js-wizard__body');
     const footer = document.getElementById('js-wizard__footer');
@@ -89,6 +107,7 @@ export function switchView(targetView){
     const clone = template.content.cloneNode(true);
     container.replaceChildren();
     container.appendChild(clone);
+    renderWizardAccount(targetView);
 
     if(targetView === 'logIn'){
         controlLogInWizard();

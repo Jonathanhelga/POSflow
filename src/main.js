@@ -26,7 +26,7 @@ import '../styles/landing.css';
 import '../styles/phone_layout.css';
 import { auth } from "./firebase";
 import { onAuthStateChanged } from "firebase/auth";
-import { switchView, eventDelegation } from "./control_wizard";
+import { switchView, eventDelegation, initWizardAccountSwitch } from "./control_wizard";
 import { renderLoggedInState } from "./loggedIn-user";
 import { modal_handler } from './modal-handler';
 import { initOrderHistory } from './order_history';
@@ -84,6 +84,7 @@ if (publicShopId) {
         populateCurrencySelect(document.getElementById('step-currency'));
         populateCurrencySelect(document.getElementById('profile-currency'));
         eventDelegation('js-wizard__body');
+        initWizardAccountSwitch();
         let initialized = false;
         onAuthStateChanged(auth, (user) => {
             if (user) {

@@ -1,4 +1,5 @@
 import { auth, loginUser, signInWithToken, submitSettingsData, fetchUserProfile } from "./firebase";
+import { mountGoogleSignIn } from "./google_signin";
 import { appCheckHeaders } from "./app_check";
 import { showToast } from "./toast";
 import { serverUrl } from "./server_url";
@@ -198,6 +199,7 @@ export function initSignUpLogic(){
         document.getElementById(id).addEventListener('input', checkVerificationButton);
     });
     document.getElementById('js-verification-code').addEventListener('input', checkSignInButton);
+    mountGoogleSignIn('js-google-signin', 'signup_with');
 
     const submitSettingButton = document.getElementById('js-submit-setting');
     if(submitSettingButton){
@@ -209,7 +211,7 @@ async function submitSettingForm(){
     const submitSettingButton = document.getElementById('js-submit-setting');
 
     const formData = {
-        username: document.getElementById('js-username').value,
+        username: document.getElementById('js-username')?.value.trim() || auth.currentUser?.displayName || '',
         businessName: document.getElementById('business-name').value,
         businessAddress: document.getElementById('business-address').value,
         businessPhone: document.getElementById('business-phone').value,
@@ -253,6 +255,8 @@ export function initUserLogin() {
     emailInput.addEventListener('input', validate);
     passwordInput.addEventListener('input', validate);
     validate(); 
+
+    mountGoogleSignIn('js-google-login', 'signin_with');
 
     loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
