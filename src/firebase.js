@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, onSnapshot, terminate, clearIndexedDbPersistence, doc, setDoc, addDoc, getDoc, updateDoc, collection, query, where, orderBy, getDocs, serverTimestamp, runTransaction, increment, startAfter, limit } from "firebase/firestore";
-import { getAuth, signInWithCustomToken, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { getAuth, signInWithCustomToken, signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from "firebase/auth";
 import { isPromoExpired } from "./promo";
 import { isValidPaymentMethod, DEFAULT_PAYMENT_METHOD } from "./payment_methods";
 import { isStockTracked, checkoutInventoryUpdate } from "./item_type";
@@ -72,6 +72,8 @@ export async function submitSettingsData(formData){
 export async function loginUser(email, password) {
     await signInWithEmailAndPassword(auth, email, password);
 }
+
+export async function resetPassword(email) {await sendPasswordResetEmail(auth, email);}
 
 export async function LogOutUser(){
     clearCachedUserProfile();

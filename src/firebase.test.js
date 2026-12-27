@@ -11,9 +11,18 @@ vi.mock('firebase/app-check', () => ({
 vi.mock('firebase/firestore', () => ({ initializeFirestore: vi.fn(), persistentLocalCache: vi.fn(), persistentMultipleTabManager: vi.fn() }));
 vi.mock('firebase/auth', () => ({
     getAuth: () => ({ currentUser: { getIdToken: async () => 'test-token' } }),
+    sendPasswordResetEmail: vi.fn(async () => {}),
 }));
 
-const { deleteOrder, deleteInventoryItem } = await import('./firebase');
+const { auth, deleteOrder, deleteInventoryItem, resetPassword } = await import('./firebase');
+const { sendPasswordResetEmail } = await import('firebase/auth');
+
+describe('resetPassword', () => {
+    it('asks Firebase to send a reset email to the given address', async () => {
+        await resetPassword('shop@example.com');
+        expect(sendPasswordResetEmail).toHaveBeenCalledWith(auth, 'shop@example.com');
+    });
+});
 
 function mockResponse({ ok, status, json }) {
     return { ok, status, json: json ?? (async () => { throw new SyntaxError('not json'); }) };

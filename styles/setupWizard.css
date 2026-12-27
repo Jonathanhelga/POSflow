@@ -227,7 +227,8 @@
     margin-top: 20px;
     font-size: 0.9rem;
 }
-.c-auth-footer a { font-weight: bold; }
+.c-auth-footer a { font-weight: bold; color: #1d4ed8; }
+[data-theme="dark"] .c-auth-footer a { color: #7ab8d0; }
 
 /* — Login Password Label (inline "Forgot?" link) — */
 #login-password {
@@ -261,6 +262,7 @@
     text-align: center;
     margin-top: 1rem;
     font-size: 0.85rem;
+    overflow-wrap: anywhere;
 }
 .auth-inline-msg--error  { color: #e53e3e; }
 .auth-inline-msg--success { color: #38a169; }

@@ -1,4 +1,4 @@
-import { auth, loginUser, signInWithToken, submitSettingsData, fetchUserProfile } from "./firebase";
+import { auth, loginUser, resetPassword, signInWithToken, submitSettingsData, fetchUserProfile } from "./firebase";
 import { mountGoogleSignIn } from "./google_signin";
 import { appCheckHeaders } from "./app_check";
 import { showToast } from "./toast";
@@ -239,6 +239,16 @@ async function submitSettingForm(){
         submitSettingButton.textContent = originalText;
     }
 }
+
+const LOGIN_ERRORS = {
+    'auth/invalid-credential': 'Incorrect email or password.',
+    'auth/invalid-email': 'Please enter a valid email address.',
+    'auth/too-many-requests': 'Too many attempts. Please try again later.',
+    'auth/network-request-failed': 'Could not connect. Check your internet connection.',
+    'auth/user-disabled': 'This account is disabled.',
+};
+function loginErrorMessage(error) {return LOGIN_ERRORS[error?.code] || 'Could not log in. Please try again.';}
+
 export function initUserLogin() {
     const loginForm = document.getElementById('login-form');
     const loginButton = document.getElementById('js-login-submit');
@@ -258,12 +268,49 @@ export function initUserLogin() {
 
     mountGoogleSignIn('js-google-login', 'signin_with');
 
+    const forgotLink = document.getElementById('js-forgot-password');
+    let resetPending = false;
+    forgotLink?.addEventListener('click', async (e) => {
+        e.preventDefault();
+        if (resetPending) {return;}
+
+        const email = emailInput.value.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            showMessage(loginButton, 'Enter your email address first.');
+            emailInput.focus();
+            return;
+        }
+
+        clearMessage(loginButton);
+        resetPending = true;
+        const originalText = forgotLink.textContent;
+        forgotLink.textContent = 'Sending...';
+        forgotLink.setAttribute('aria-disabled', 'true');
+        const sentMessage = `If an account exists for ${email}, we sent a link to reset your password. Check your inbox and your spam folder.`;
+        try {
+            await resetPassword(email);
+            showMessage(loginButton, sentMessage, 'success');
+        } catch (error) {
+            // Never reveal whether the email has an account.
+            if (error?.code === 'auth/user-not-found') {showMessage(loginButton, sentMessage, 'success');}
+            else {
+                console.error("Password reset failed:", error);
+                showMessage(loginButton, error?.code === 'auth/too-many-requests' ? 'Too many attempts. Please try again later.' : 'Could not send the reset email. Please try again.');
+            }
+        } finally {
+            resetPending = false;
+            forgotLink.textContent = originalText;
+            forgotLink.removeAttribute('aria-disabled');
+        }
+    });
+
     loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         
         const email = emailInput.value.trim();
         const password = passwordInput.value;
 
+        clearMessage(loginButton);
         const originalText = loginButton.textContent;
         loginButton.textContent = "Verifying...";
         loginButton.disabled = true;
@@ -272,7 +319,7 @@ export function initUserLogin() {
             await loginUser(email, password);
         } catch (error) {
             console.error("Sign in failed:", error);
-            showToast(error?.message || 'Sign in failed', 'error');
+            showMessage(loginButton, loginErrorMessage(error));
             loginButton.disabled = false;
             loginButton.textContent = originalText;
             return;
