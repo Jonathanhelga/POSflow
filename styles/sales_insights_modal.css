@@ -41,14 +41,16 @@
     background-color: var(--clr-modal-panel);
 }
 
+/* Cards with overflow set would otherwise shrink to nothing on short screens. */
+.c-sales > * { flex-shrink: 0; }
+
 .c-sales__toolbar {
     display: flex;
-    flex-direction: column;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
-    gap: 2rem;
-    padding: 1rem 1.25rem;
+    gap: 0.75rem 1.5rem;
+    padding: 0.875rem 1.25rem;
     background-color: var(--clr-panel);
     border: 1px solid var(--clr-border);
     border-radius: 12px;
@@ -57,7 +59,7 @@
 .c-sales__presets {
     display: flex;
     flex-wrap: wrap;
-    gap: 2rem;
+    gap: 0.5rem;
 }
 .c-chip {
     min-height: 44px;
@@ -109,6 +111,8 @@
     text-transform: uppercase;
 }
 .c-sales__range-label input {
+    box-sizing: border-box;
+    min-height: 44px;
     padding: 0.55rem 0.7rem;
     font-size: 1rem;
     border: 1px solid var(--clr-border);
@@ -122,27 +126,28 @@
     outline: none;
 }
 .c-sales__apply {
-    padding: 0.5rem 0.9rem;
+    min-height: 44px;
+    padding: 0.5rem 1.1rem;
     background-color: var(--clr-button-active);
     color: #ffffff;
+    border: none;
     border-radius: 8px;
     font-size: 0.875rem;
     font-weight: 600;
-    padding: 0.5rem 0.9rem;
-    border: 5px solid var(--clr-border);
-
     cursor: pointer;
 }
 .c-sales__apply:hover { filter: brightness(1.15); }
 
 /* ── KPI grid ─────────────────────────────────────────────────── */
+/* Six columns: the two main tiles take three each, the other three take two each. */
 .c-kpi-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 0.875rem;
 }
 
 .c-kpi {
+    grid-column: span 2;
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
@@ -164,12 +169,16 @@
     color: var(--clr-text-secondary);
 }
 .c-kpi__value {
-    font-size: 1.55rem;
+    font-size: 1.35rem;
     font-weight: 700;
     color: var(--clr-text-primary);
     line-height: 1.1;
     letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
 }
+.c-kpi__sub { font-size: 0.8rem; font-weight: 500; color: var(--clr-text-secondary); }
+.c-kpi--main { grid-column: span 3; }
+.c-kpi--main .c-kpi__value { font-size: 1.9rem; }
 
 /* ── Card primitive (chart + top items share this) ────────────── */
 .c-card {
@@ -201,6 +210,38 @@
     padding: 1.25rem;
 }
 
+/* ── Payment methods ──────────────────────────────────────────── */
+.c-sales__payments {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 1.1rem 1rem;
+    padding: 1.25rem;
+    list-style: none;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+}
+.c-sales__payment {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+    row-gap: 0.4rem;
+}
+/* Flex with wrap: on a narrow screen the order count drops below the method name. */
+.c-sales__payment-label { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; font-weight: 600; color: var(--clr-text-primary); overflow-wrap: anywhere; }
+.c-sales__payment-orders { font-size: 0.78rem; font-weight: 400; color: var(--clr-text-secondary); white-space: nowrap; }
+.c-sales__payment-amount { font-weight: 600; color: var(--clr-text-primary); text-align: right; white-space: nowrap; }
+.c-sales__payment-share { min-width: 2.75rem; color: var(--clr-text-secondary); text-align: right; }
+.c-sales__payment-bar {
+    grid-column: 1 / -1;
+    height: 8px;
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--clr-border) 55%, var(--clr-panel));
+    overflow: hidden;
+}
+.c-sales__payment-fill { display: block; height: 100%; border-radius: inherit; background-color: var(--clr-button-active); }
+.c-empty.c-sales__payments-empty { min-height: 0; padding: 1.25rem; }
+
 /* ── Chart card ───────────────────────────────────────────────── */
 .c-sales__chart-body {
     position: relative;
@@ -212,6 +253,35 @@
     width: 100% !important;
 }
 #charts-design[hidden] { display: none; }
+/* Only a zoomed chart can be dragged sideways. */
+#charts-design.is-pannable { cursor: grab; }
+#charts-design.is-pannable:active { cursor: grabbing; }
+
+/* The tools keep their height when the zoom buttons are hidden, so the header does not jump. */
+.c-sales__chart-card .c-card__header { align-items: center; padding-block: 0.5rem; }
+.c-sales__chart-tools { display: flex; align-items: center; gap: 0.75rem; min-height: 44px; }
+.c-sales__zoom { display: flex; gap: 0.25rem; }
+.c-sales__zoom[hidden] { display: none; }
+.c-sales__zoom-btn {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    background-color: var(--clr-surface-alt);
+    color: var(--clr-text-primary);
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+.c-sales__zoom-btn--text { padding: 0 0.8rem; font-size: 0.85rem; font-weight: 500; }
+.c-sales__zoom-btn:hover:not(:disabled) { background-color: var(--clr-hover); }
+.c-sales__zoom-btn:focus-visible { outline: 2px solid var(--clr-primary); outline-offset: 2px; }
+.c-sales__zoom-btn:disabled { opacity: 0.4; cursor: default; }
 
 /* ── Top items table ──────────────────────────────────────────── */
 .c-sales__top-card .c-card__body {
@@ -250,8 +320,10 @@
     color: var(--clr-text-secondary);
     font-weight: 600;
 }
-.c-sales__col-num {
+/* Two classes, so this wins over the left alignment that .c-table sets in container.css. */
+.c-sales__table .c-sales__col-num {
     text-align: right;
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
 .c-sales__col-sortable {
@@ -293,5 +365,20 @@
     #c-modal-sales .c-modal__header { padding: 1.1rem 1.25rem; }
     .c-sales { padding: 1rem 1.25rem 1.5rem; }
     .c-sales__toolbar { flex-direction: column; align-items: stretch; }
-    .c-sales__range { justify-content: flex-start; }
+    .c-sales__presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .c-sales__range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .c-sales__range-label input { width: 100%; }
+    .c-sales__apply { grid-column: 1 / -1; }
+    /* Title above hint: side by side, both break into two lines at this width. */
+    .c-card__header { flex-direction: column; gap: 0.15rem; }
+    /* The chart header centres its row on a wide screen; stacked, the title stays on the left and the zoom buttons go to the right edge. */
+    .c-sales__chart-card .c-card__header { align-items: stretch; }
+    .c-sales__chart-tools { justify-content: space-between; }
+    /* Money needs the full width on a phone; the two counts share a row. */
+    .c-kpi { grid-column: span 3; }
+    .c-kpi--money { grid-column: span 6; }
+    /* Less space between columns, so item names get room; the outer edges still line up with the card header. */
+    .c-sales__table thead th, .c-sales__table tbody td { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .c-sales__table thead th:first-child, .c-sales__table tbody td:first-child { padding-left: 1.25rem; }
+    .c-sales__table thead th:last-child, .c-sales__table tbody td:last-child { padding-right: 1.25rem; }
 }

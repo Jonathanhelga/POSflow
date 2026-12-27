@@ -108,6 +108,47 @@ export function summarizePaymentMethods(orders){
     return [...rowsByMethod.values()].map(row => ({ ...row, share: totalNet > 0 ? row.netRevenue / totalNet : 0 }));
 }
 
+// Local YYYY-MM-DD: names one calendar day, and it is what <input type="date"> expects.
+export function dayKey(date){
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+// One row per calendar day from startDate to endDate, days without a sale included.
+export function bucketRevenueByDay(orders, startDate, endDate){
+    const rowsByDay = new Map();
+    const cursor = new Date(startDate);
+    cursor.setHours(0, 0, 0, 0);
+    const stop = new Date(endDate);
+    stop.setHours(0, 0, 0, 0);
+    while (cursor <= stop) {
+        rowsByDay.set(dayKey(cursor), { date: new Date(cursor), netRevenue: 0 });
+        cursor.setDate(cursor.getDate() + 1);
+    }
+
+    orders.forEach(order => {
+        const row = rowsByDay.get(dayKey(order.createdAt.toDate()));
+        if (row) {row.netRevenue += orderNetRevenue(order);}
+    });
+
+    return [...rowsByDay.values()];
+}
+
+// One row per hour from the first sale's hour to the last sale's hour, hours without a sale included.
+// For a range of one day, where a row per day would be a single number.
+export function bucketRevenueByHour(orders){
+    if (orders.length === 0) {return [];}
+    const hours = orders.map(order => order.createdAt.toDate().getHours());
+    const firstHour = hours.reduce((a, b) => Math.min(a, b));
+    const lastHour = hours.reduce((a, b) => Math.max(a, b));
+    const rows = [];
+    for (let hour = firstHour; hour <= lastHour; hour++) {rows.push({ hour, netRevenue: 0 });}
+    orders.forEach((order, i) => { rows[hours[i] - firstHour].netRevenue += orderNetRevenue(order); });
+    return rows;
+}
+
 // Categories come from current inventory; an item counts fully in each of its categories.
 export function summarizeCategories(orders, inventory){
     const itemsById = new Map(inventory.map(item => [item.id, item]));

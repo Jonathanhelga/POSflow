@@ -1666,6 +1666,12 @@
 
           <!-- Date range toolbar -->
           <section class="c-sales__toolbar" aria-label="Date range">
+            <div class="c-sales__presets" role="group" aria-label="Quick ranges">
+              <button type="button" class="c-chip is-active" data-range="today">Today</button>
+              <button type="button" class="c-chip" data-range="7d">Last 7 days</button>
+              <button type="button" class="c-chip" data-range="30d">Last 30 days</button>
+              <button type="button" class="c-chip" data-range="month">This month</button>
+            </div>
             <form class="c-sales__range" id="js-sales-range-form" novalidate>
               <label class="c-sales__range-label">
                 <span>From</span>
@@ -1677,19 +1683,18 @@
               </label>
               <button type="submit" class="c-sales__apply" id="js-sales-apply">Apply</button>
             </form>
-            <div class="c-sales__presets" role="group" aria-label="Quick ranges">
-              <button type="button" class="c-chip is-active" data-range="today">Today</button>
-              <button type="button" class="c-chip" data-range="7d">Last 7 days</button>
-              <button type="button" class="c-chip" data-range="30d">Last 30 days</button>
-              <button type="button" class="c-chip" data-range="month">This month</button>
-            </div>
           </section>
 
           <!-- KPI tiles -->
           <section class="c-kpi-grid" aria-label="Key metrics">
-            <article class="c-kpi">
+            <article class="c-kpi c-kpi--main c-kpi--money">
               <span class="c-kpi__label">Net Revenue</span>
               <span class="c-kpi__value" id="js-kpi-revenue">Rp 0</span>
+            </article>
+            <article class="c-kpi c-kpi--main c-kpi--money">
+              <span class="c-kpi__label">Profit</span>
+              <span class="c-kpi__value" id="js-kpi-profit">Rp 0</span>
+              <span class="c-kpi__sub" id="js-kpi-margin">0% margin</span>
             </article>
             <article class="c-kpi">
               <span class="c-kpi__label">Orders</span>
@@ -1699,21 +1704,38 @@
               <span class="c-kpi__label">Items Sold</span>
               <span class="c-kpi__value" id="js-kpi-items">0</span>
             </article>
-            <article class="c-kpi">
+            <article class="c-kpi c-kpi--money">
               <span class="c-kpi__label">Avg Order Value</span>
               <span class="c-kpi__value" id="js-kpi-aov">Rp 0</span>
             </article>
-            <article class="c-kpi">
-              <span class="c-kpi__label">Profit</span>
-              <span class="c-kpi__value" id="js-kpi-profit">Rp 0</span>
-            </article>
+          </section>
+
+          <!-- Payment methods -->
+          <section class="c-card c-sales__payments-card">
+            <header class="c-card__header">
+              <h3 class="c-card__title">Sales by payment method</h3>
+              <span class="c-card__hint">Share of net revenue</span>
+            </header>
+            <ul class="c-sales__payments" id="js-sales-payments">
+              <!-- rows injected by sales_insight.js -->
+            </ul>
+            <div class="c-empty c-sales__payments-empty" id="js-sales-payments-empty" hidden>
+              <p>No payments recorded for this range.</p>
+            </div>
           </section>
 
           <!-- Chart card -->
           <section class="c-card c-sales__chart-card">
             <header class="c-card__header">
               <h3 class="c-card__title">Net revenue over time</h3>
-              <span class="c-card__hint" id="js-sales-chart-hint">Daily totals</span>
+              <div class="c-sales__chart-tools">
+                <span class="c-card__hint" id="js-sales-chart-hint">Daily totals</span>
+                <div class="c-sales__zoom" id="js-sales-zoom" role="group" aria-label="Chart zoom" hidden>
+                  <button type="button" class="c-sales__zoom-btn" id="js-sales-zoom-out" aria-label="Zoom out" title="Zoom out">&minus;</button>
+                  <button type="button" class="c-sales__zoom-btn" id="js-sales-zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+                  <button type="button" class="c-sales__zoom-btn c-sales__zoom-btn--text" id="js-sales-zoom-reset">Reset</button>
+                </div>
+              </div>
             </header>
             <div class="c-card__body c-sales__chart-body">
               <canvas id="charts-design"></canvas>

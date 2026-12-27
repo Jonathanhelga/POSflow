@@ -9,6 +9,11 @@ export function lazyLib(load) {
     };
 }
 
-export const loadChart = lazyLib(async () => (await import('chart.js/auto')).default);
+// The zoom plugin is registered once here, so every chart can pan and zoom when its options turn that on.
+export const loadChart = lazyLib(async () => {
+    const [{ default: Chart }, { default: zoomPlugin }] = await Promise.all([import('chart.js/auto'), import('chartjs-plugin-zoom')]);
+    Chart.register(zoomPlugin);
+    return Chart;
+});
 export const loadJsBarcode = lazyLib(async () => (await import('jsbarcode')).default);
 export const loadQrCode = lazyLib(async () => (await import('qrcode')).default);

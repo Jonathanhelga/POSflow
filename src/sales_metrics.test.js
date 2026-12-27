@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { orderNetRevenue, summarizeTotals, summarizeItems, summarizeDiscounts, summarizePaymentMethods, summarizeCategories } from './sales_metrics';
+import { orderNetRevenue, summarizeTotals, summarizeItems, summarizeDiscounts, summarizePaymentMethods, summarizeCategories, dayKey, bucketRevenueByDay, bucketRevenueByHour } from './sales_metrics';
 
 const latteAndCakeOrder = {
     items: [
@@ -202,5 +202,45 @@ describe('orderNetRevenue', () => {
     it('falls back to total minus tax for an order from before the discount feature', () => {
         expect(orderNetRevenue({ totalPrice: 11000, taxAmount: 1000 })).toBe(10000);
         expect(orderNetRevenue({ totalPrice: 5000 })).toBe(5000);
+    });
+});
+
+// An order as the chart sees it: a Firestore-style createdAt and a net amount.
+function orderAt(year, month, day, hour, net){
+    return { createdAt: { toDate: () => new Date(year, month - 1, day, hour, 30) }, subtotalAfterDiscount: net };
+}
+
+describe('dayKey', () => {
+    it('writes the local date with two-digit month and day', () => {
+        expect(dayKey(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+    });
+});
+
+describe('bucketRevenueByDay', () => {
+    it('makes one row per day of the range, with zero for a day without sales', () => {
+        const orders = [orderAt(2026, 12, 21, 9, 10000), orderAt(2026, 12, 21, 18, 5000), orderAt(2026, 12, 23, 12, 7000)];
+        const rows = bucketRevenueByDay(orders, new Date(2026, 11, 21), new Date(2026, 11, 23, 23, 59, 59, 999));
+        expect(rows.map(row => dayKey(row.date))).toEqual(['2026-12-21', '2026-12-22', '2026-12-23']);
+        expect(rows.map(row => row.netRevenue)).toEqual([15000, 0, 7000]);
+    });
+
+    it('continues across the end of a month', () => {
+        const rows = bucketRevenueByDay([], new Date(2026, 10, 29), new Date(2026, 11, 2));
+        expect(rows.map(row => dayKey(row.date))).toEqual(['2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02']);
+    });
+});
+
+describe('bucketRevenueByHour', () => {
+    it('makes one row per hour from the first sale to the last sale', () => {
+        const orders = [orderAt(2026, 12, 27, 11, 4000), orderAt(2026, 12, 27, 9, 10000), orderAt(2026, 12, 27, 11, 6000)];
+        expect(bucketRevenueByHour(orders)).toEqual([{ hour: 9, netRevenue: 10000 }, { hour: 10, netRevenue: 0 }, { hour: 11, netRevenue: 10000 }]);
+    });
+
+    it('makes one row when all sales are in the same hour', () => {
+        expect(bucketRevenueByHour([orderAt(2026, 12, 27, 14, 3000)])).toEqual([{ hour: 14, netRevenue: 3000 }]);
+    });
+
+    it('returns no rows for no orders', () => {
+        expect(bucketRevenueByHour([])).toEqual([]);
     });
 });
