@@ -4,6 +4,7 @@ import { toggleModal } from './modal-handler';
 import { allItems, getItemsStatus, onItemsChanged, filterItems } from './search_item';
 import { createSelection } from './selection';
 import { formatCurrency, getCurrencySymbol } from './formatCurrency';
+import { formatDateTime } from './formatDate';
 import { skeletonBar } from './skeleton';
 import { attachListKeyNav, rerenderKeepingPlace } from './listKeyNav';
 import { isStockTracked, roundQty, getStockStatus } from './item_type';
@@ -243,9 +244,7 @@ function renderStockHistory(records, append) {
 
         const ts = document.createElement('span');
         ts.className = 'iu-history__ts';
-        ts.textContent = r.timestamp
-            ? r.timestamp.toDate().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-            : '—';
+        ts.textContent = formatDateTime(r.timestamp);
 
         const delta = document.createElement('span');
         delta.className = 'iu-history__delta';

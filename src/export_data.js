@@ -4,6 +4,7 @@ import { showToast } from './toast';
 import { allItems } from './search_item';
 import { allOrders, whenOrdersSynced } from './orders_store';
 import { getExcelCurrencyFormat } from './formatCurrency';
+import { formatDate } from './formatDate';
 import { summarizeTotals, summarizeItems, summarizeDiscounts, summarizePaymentMethods, summarizeCategories } from './sales_metrics';
 
 const COL_PADDING = 2;
@@ -185,10 +186,7 @@ function formatPeriod(fromDate, toDate) {
     return 'All time';
 }
 
-function formatRangeDate(d) {
-    if (!d || isNaN(d)) return '';
-    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-}
+function formatRangeDate(d) {return formatDate(d, '');}
 
 function metaDataStyle(worksheet, spacerRow, lastCol) {
     const cleanPaperBoldLabel = { font: { bold: true, color: { rgb: '000000' } }, fill: { fgColor: { rgb: 'FFFFFF' } } };

@@ -1,6 +1,7 @@
 import { auth, fetchUserProfile, deleteOrder } from './firebase';
 import { allOrders, getOrdersStatus, onOrdersChanged, startOrdersListener } from './orders_store';
 import { formatCurrency, getCurrencySymbol } from './formatCurrency';
+import { formatDate, formatTime } from './formatDate';
 import { toggleModal } from './modal-handler';
 import { showConfirm } from './confirm_modal';
 import { requireAdminPin } from './admin_pin';
@@ -32,18 +33,6 @@ const FIXED_ATTRIBUTES = [
     { key: 'phone',     label: 'Phone',             type: 'text', kind: 'fixed' },
     { key: 'note',      label: 'Order Note',        type: 'text', kind: 'fixed' },
 ];
-
-function formatDate(ts) {
-    if (!ts) return '—';
-    const d = ts.toDate ? ts.toDate() : new Date(ts);
-    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
-function formatTime(ts) {
-    if (!ts) return '—';
-    const d = ts.toDate ? ts.toDate() : new Date(ts);
-    return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}
 
 function shortId(id) { return id.slice(-8).toUpperCase(); }
 
@@ -327,26 +316,22 @@ function buildCustomFieldRow(field) {
     return row;
 }
 
-// Prettify queryable values for display: dates "2026-06-05" → "Jun 5, 2026",
-// times "17:00" → "5:00 PM". Falls back to the raw string if it can't parse.
+// Prettify queryable values for display: dates "2026-06-05" → "5 Jun 2026",
+// times "17:00" → "17:00". Falls back to the raw string if it can't parse.
 function formatCustomValue(field) {
     if (field.type === 'date') return prettifyDate(field.value);
     if (field.type === 'time') return prettifyTime(field.value);
     return field.value;
 }
 
-function prettifyDate(value) {
-    const d = new Date(`${value}T00:00:00`);
-    if (isNaN(d.getTime())) return value;
-    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-}
+function prettifyDate(value) {return formatDate(new Date(`${value}T00:00:00`), value);}
 
 function prettifyTime(value) {
     const [h, m] = String(value).split(':').map(Number);
     if (Number.isNaN(h)) return value;
     const d = new Date();
     d.setHours(h, m || 0, 0, 0);
-    return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    return formatTime(d, value);
 }
 
 // Build the searchable attribute list: fixed attributes + one per library field.

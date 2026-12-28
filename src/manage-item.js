@@ -1,6 +1,7 @@
 import { updateItemData, deleteInventoryItem, getCachedUserProfile, addMetaUpdateHistory, fetchMetaHistory, getCurrentCurrency as currentCurrency, uploadItemImage, deleteItemImage } from './firebase';
 import { attachImagePicker, prepareItemImage, normalizeCrop, isDefaultCrop } from './item_image';
 import { getCurrencySymbol, formatCurrency } from './formatCurrency';
+import { formatDate, formatDateTime } from './formatDate';
 import { attachMoneyInput, attachPriceWarning, parseMoneyInput, formatMoneyInput } from './moneyInput';
 import { toggleModal } from './modal-handler';
 import { allItems, getItemsStatus, onItemsChanged, filterItems } from './search_item';
@@ -62,15 +63,6 @@ function toggleCategory(name) {
     else selectedCategories.add(name);
     document.querySelector(`#mi-edit-categories .mi-chip[data-category="${name}"]`)?.classList.toggle('mi-chip--active');
 }
-
-function formatTimestamp(ts) {
-    if (!ts) return '—';
-    // Firestore Timestamp has toDate(); fall back to raw Date/string.
-    const date = typeof ts.toDate === 'function' ? ts.toDate() : new Date(ts);
-    if (Number.isNaN(date.getTime())) return '—';
-    return new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric', }).format(date);
-}
-
 
 function buildItemSkeleton(count = 6) {
     const frag = document.createDocumentFragment();
@@ -154,8 +146,8 @@ function populateDetail(item) {
 
     // Read-only overview
     renderStockOverview(item);
-    document.getElementById('mi-ro-created').textContent = formatTimestamp(item.createdAt);
-    document.getElementById('mi-ro-updated').textContent = formatTimestamp(item.lastUpdated);
+    document.getElementById('mi-ro-created').textContent = formatDate(item.createdAt);
+    document.getElementById('mi-ro-updated').textContent = formatDate(item.lastUpdated);
     document.getElementById('mi-ro-desc').textContent    = item.description || '—';
 
     // Editable fields. The money inputs are masked, so load them grouped (1.500.000)
@@ -346,7 +338,7 @@ function promoWriteFields(promo) {
 function fmtPromo(promo) {
     if (!promo) return '(none)';
     const total = promo.totalLimit == null ? 'unlimited' : `${promo.totalLimit} total`;
-    return `${promo.discountPct}% off, max ${promo.maxDiscountedQty}/order, ${total}, until ${formatTimestamp(promo.endsAt)}`;
+    return `${promo.discountPct}% off, max ${promo.maxDiscountedQty}/order, ${total}, until ${formatDate(promo.endsAt)}`;
 }
 
 function fmtCrop(crop) {
@@ -588,9 +580,7 @@ function renderMetaHistory(records, append) {
 
         const ts = document.createElement('span');
         ts.className = 'mi-history__ts';
-        ts.textContent = r.timestamp
-            ? r.timestamp.toDate().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-            : '—';
+        ts.textContent = formatDateTime(r.timestamp);
         row.appendChild(ts);
 
         const changes = document.createElement('div');

@@ -2,6 +2,7 @@ import { loadChart } from './lazy_lib';
 import { toggleModal } from './modal-handler';
 import { getCurrentCurrency as currentCurrency } from './firebase';
 import { formatCurrency, getCurrencySymbol } from './formatCurrency';
+import { formatShortDate, formatWeekdayDate } from './formatDate';
 import { showToast } from './toast';
 import { summarizeTotals, summarizeItems, summarizePaymentMethods, dayKey, bucketRevenueByDay, bucketRevenueByHour } from './sales_metrics';
 import { allOrders, onOrdersChanged } from './orders_store';
@@ -21,10 +22,6 @@ const ZOOM_OUT_FACTOR = 2 / 3;
 let topItemsSortKey = 'revenue';
 let topItemsSortDir = 'desc';
 let topItemsRows = [];
-
-// "21 Dec" under each bar; the full date shows in the tooltip, because a long range can cross a year.
-const SHORT_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
-const FULL_DATE = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
 export function initInsights(user){
     if(!user){ return; }
@@ -258,7 +255,8 @@ function chartBars(filtered_orders, startDate, endDate, isOneDay){
         return { labels: rows.map(row => `${hh(row.hour)}:00`), titles: rows.map(row => `${hh(row.hour)}:00 to ${hh(row.hour)}:59`), values: rows.map(row => row.netRevenue) };
     }
     const rows = bucketRevenueByDay(filtered_orders, startDate, endDate);
-    return { labels: rows.map(row => SHORT_DATE.format(row.date)), titles: rows.map(row => FULL_DATE.format(row.date)), values: rows.map(row => row.netRevenue) };
+    // "21 Dec" under each bar; the full date shows in the tooltip, because a long range can cross a year.
+    return { labels: rows.map(row => formatShortDate(row.date)), titles: rows.map(row => formatWeekdayDate(row.date)), values: rows.map(row => row.netRevenue) };
 }
 
 // Shows the zoom buttons only while a chart exists, and turns off the ones that can do nothing.

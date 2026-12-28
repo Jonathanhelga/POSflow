@@ -1,22 +1,9 @@
-
-const dateFmt = new Intl.DateTimeFormat('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-});
-
-const timeFmt = new Intl.DateTimeFormat('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-});
+import { formatClockDate, formatClockTime } from './formatDate';
 
 function tickClock(dateEl, timeEl) {
     const now = new Date();
-    dateEl.textContent = dateFmt.format(now);
-    timeEl.textContent = timeFmt.format(now);
+    dateEl.textContent = formatClockDate(now);
+    timeEl.textContent = formatClockTime(now);
 }
 
 export function initClock() {
