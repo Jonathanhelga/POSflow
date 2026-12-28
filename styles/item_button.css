@@ -21,6 +21,7 @@
 }
 
 .c-item-button {
+    position: relative;
     border: none;
     border-radius: var(--btn-radius, 10px);
     width: 100%;
@@ -55,3 +56,15 @@
 #item-grid.is-image-mode .c-item-button__image { display: block; flex: 0 1 auto; min-height: 0; width: auto; height: calc(var(--img-size, 84px) * 0.75); aspect-ratio: 1 / 1; }
 #item-grid.is-image-mode .c-item-button__image--photo { height: var(--img-size, 84px); border-radius: 8px; overflow: hidden; }
 #item-grid.is-image-mode .c-item-button__label { flex-shrink: 0; -webkit-line-clamp: 2; line-clamp: 2; }
+
+/* — Stock badge —
+   Sits in the top right corner. Every button in the grid keeps an empty row for it at the top, so names line up and never go under it:
+   the name gets 2 lines at most, and 1 on a short button (--name-lines from nameLines in src/grid_layout.js, which repeats this row math).
+   The corner offset grows with the button radius, up to 10px.
+   Good stock is a quiet tint of the button's own text color, low stock uses the warning color, and an empty item is red and faded. */
+#item-grid.has-stock-badges .c-item-button { --badge-offset: clamp(4px, calc(var(--btn-radius, 10px) * 0.3), 10px); --badge-row: calc(var(--badge-offset) + 20px); flex-direction: column; padding-top: var(--badge-row); }
+#item-grid.has-stock-badges .c-item-button__label { flex-shrink: 0; max-width: 100%; -webkit-line-clamp: var(--name-lines, 2); line-clamp: var(--name-lines, 2); }
+.c-item-button__stock { position: absolute; top: var(--badge-offset); right: var(--badge-offset); min-width: 20px; max-width: calc(100% - 2 * var(--badge-offset)); height: 20px; padding: 0 6px; border-radius: 999px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 20px; background: color-mix(in srgb, currentColor 18%, transparent); color: inherit; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent); }
+.c-item-button--low .c-item-button__stock { background: var(--clr-status-warn-bg); color: var(--clr-status-warn-fg); }
+.c-item-button--out .c-item-button__stock { background: var(--clr-status-neg-bg); color: var(--clr-status-neg-fg); }
+.c-item-button--out > :not(.c-item-button__stock) { opacity: 0.45; }

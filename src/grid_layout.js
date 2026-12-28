@@ -46,6 +46,13 @@ export function normalizeGridLayout(raw) {
 
 export function activeSetKey(layout) {return layout.showImages ? 'image' : 'text';}
 
+// Lines of the item name that fit below the stock badge row in styles/item_button.css, so a cut name ends with an ellipsis.
+export function nameLines(set, showImages) {
+    const badgeRow = Math.min(10, Math.max(4, set.radius * 0.3)) + 20;
+    const room = set.height - badgeRow - (showImages ? 12 : 0);
+    return room >= 2 * set.fontSize * 1.2 ? 2 : 1;
+}
+
 // Sets the CSS variables that styles/item_button.css reads, from the set that is in use.
 export function applyGridLayout(gridEl, layout) {
     const set = layout[activeSetKey(layout)];
@@ -55,6 +62,7 @@ export function applyGridLayout(gridEl, layout) {
     gridEl.style.setProperty('--btn-gap', `${set.gap}px`);
     gridEl.style.setProperty('--btn-radius', `${set.radius}px`);
     gridEl.style.setProperty('--btn-font', `${set.fontSize}px`);
+    gridEl.style.setProperty('--name-lines', String(nameLines(set, layout.showImages)));
     if (layout.showImages) {gridEl.style.setProperty('--img-size', `${set.imageSize}px`);}
     else {gridEl.style.removeProperty('--img-size');}
 }

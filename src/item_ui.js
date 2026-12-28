@@ -1,5 +1,6 @@
 import { openOrderItemModal } from "./order-add_item";
 import { applyCrop } from "./item_image";
+import { getStockStatus, stockBadgeLabel } from "./item_type";
 
 export function createItemButton(container, item){
     let template = document.getElementById('item-button-template');
@@ -13,6 +14,16 @@ export function createItemButton(container, item){
 
     const label = clone.querySelector('.c-item-button__label');
     label.textContent = item.itemName;
+
+    const stockText = stockBadgeLabel(item);
+    if (stockText) {
+        const badge = document.createElement('span');
+        badge.className = 'c-item-button__stock';
+        badge.textContent = stockText;
+        button.setAttribute('aria-label', `${item.itemName}, ${stockText} left`);
+        if (getStockStatus(item) === 'alert') {button.classList.add(stockText === '0' ? 'c-item-button--out' : 'c-item-button--low');}
+        button.appendChild(badge);
+    }
 
     // An item with a photo shows it, with its own crop, instead of the generic icon.
     // loading="lazy" plus display: none in text mode means it is only downloaded once image mode is on.
@@ -40,10 +51,12 @@ export function createItemButton(container, item){
     container.appendChild(clone);
 }
 
-export function renderItemGrid(items){
+// hasStockBadges comes from the whole inventory, so a search or filter does not move the names up and down.
+export function renderItemGrid(items, hasStockBadges = true){
     const container = document.getElementById('item-grid');
     if(!container) return;
     container.replaceChildren();
+    container.classList.toggle('has-stock-badges', hasStockBadges);
 
     if (items.length === 0) { 
         const emptyInfo = document.createElement("p");

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isStockTracked, hasVolatilePrice, sellsBelowCost, cartQuantityError, reconcileDraftLine, checkoutInventoryUpdate, quantityRules, roundQty, snapQuantityDown, parseQuantityRules, quantityRulesHint } from './item_type';
+import { isStockTracked, hasVolatilePrice, sellsBelowCost, cartQuantityError, reconcileDraftLine, checkoutInventoryUpdate, quantityRules, roundQty, snapQuantityDown, parseQuantityRules, quantityRulesHint, getStockStatus, stockBadgeLabel } from './item_type';
 
 const water = { id: 'w', itemName: 'Water', sellPrice: 5000, costPrice: 3000, stockLevel: 24, unit: 'pcs' };
 const haircut = { id: 'h', itemName: 'Haircut', sellPrice: 50000, costPrice: 0, stockLevel: 0, unit: '', trackStock: false };
@@ -174,5 +174,32 @@ describe('checkoutInventoryUpdate', () => {
 
     it('still counts promo units on an untracked item', () => {
         expect(checkoutInventoryUpdate({ quantity: 3, promoDiscountedQty: 2 }, false, 0, stamp, inc)).toEqual({ 'promo.usedQty': { inc: 2 }, lastUpdated: 'now' });
+    });
+});
+
+describe('getStockStatus and stockBadgeLabel', () => {
+    const item = (stockLevel, minStockLevel) => ({ stockLevel, minStockLevel, unit: 'pcs' });
+
+    it('marks items below the minimum stock', () => {
+        expect(getStockStatus(item(4, 5))).toBe('alert');
+        expect(stockBadgeLabel(item(4, 5))).toBe('4');
+        expect(stockBadgeLabel(item(0.5, 2))).toBe('0.5');
+    });
+
+    it('shows the stock of items at or above the minimum stock', () => {
+        expect(getStockStatus(item(5, 5))).toBe('good');
+        expect(stockBadgeLabel(item(6, 5))).toBe('6');
+        expect(stockBadgeLabel(water)).toBe('24');
+    });
+
+    it('marks out of stock items even when the minimum stock is 0', () => {
+        expect(getStockStatus(item(0, 0))).toBe('alert');
+        expect(stockBadgeLabel(item(0, 0))).toBe('0');
+        expect(stockBadgeLabel(item(-1, 5))).toBe('0');
+    });
+
+    it('never marks untracked items', () => {
+        expect(getStockStatus(haircut)).toBe('untracked');
+        expect(stockBadgeLabel(haircut)).toBeNull();
     });
 });

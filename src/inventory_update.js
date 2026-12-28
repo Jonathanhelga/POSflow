@@ -6,7 +6,7 @@ import { createSelection } from './selection';
 import { formatCurrency, getCurrencySymbol } from './formatCurrency';
 import { skeletonBar } from './skeleton';
 import { attachListKeyNav, rerenderKeepingPlace } from './listKeyNav';
-import { isStockTracked, roundQty } from './item_type';
+import { isStockTracked, roundQty, getStockStatus } from './item_type';
 
 let filteredItems = [];
 const selection   = createSelection();
@@ -14,12 +14,6 @@ const selection   = createSelection();
 const HISTORY_PAGE = 5;
 let historyLastDoc = null;
 let historyItemId  = null;
-
-// 'untracked' items have stock 0 and min 0, which would otherwise read as 'good'.
-function getStockStatus(item) {
-    if (!isStockTracked(item)) {return 'untracked';}
-    return Number(item.stockLevel ?? 0) >= Number(item.minStockLevel ?? 0) ? 'good' : 'alert';
-}
 
 const STATUS_LABEL = {good: 'GOOD', alert: 'ALERT', untracked: 'NOT TRACKED'};
 

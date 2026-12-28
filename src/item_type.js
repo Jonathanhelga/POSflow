@@ -10,6 +10,21 @@ export function isStockTracked(item) {return item?.trackStock !== false;}
 
 export function hasVolatilePrice(item) {return item?.volatilePrice === true;}
 
+// 'untracked' items have stock 0 and min 0, which would otherwise read as 'alert'.
+// An empty item is always an alert, because the minimum stock defaults to 0.
+export function getStockStatus(item) {
+    if (!isStockTracked(item)) {return 'untracked';}
+    const stock = Number(item.stockLevel ?? 0);
+    return stock <= 0 || stock < Number(item.minStockLevel ?? 0) ? 'alert' : 'good';
+}
+
+// Number for the stock badge on the sale screen, or null for untracked items.
+export function stockBadgeLabel(item) {
+    if (!isStockTracked(item)) {return null;}
+    const stock = roundQty(item.stockLevel ?? 0);
+    return String(Math.max(stock, 0));
+}
+
 // Takes two parseMoneyInput results. A blank or unreadable box never warns, because
 // there is nothing to compare yet. Equal prices do not warn either: that is no loss.
 export function sellsBelowCost(sell, cost) {return sell.valid && cost.valid && sell.value < cost.value;}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_GRID_LAYOUT, normalizeGridLayout, maxImageSize, applyGridLayout } from './grid_layout';
+import { DEFAULT_GRID_LAYOUT, normalizeGridLayout, maxImageSize, nameLines, applyGridLayout } from './grid_layout';
 
 describe('normalizeGridLayout', () => {
     it('gives the defaults to an account that never saved a layout', () => {
@@ -38,6 +38,15 @@ describe('normalizeGridLayout', () => {
     });
 });
 
+describe('nameLines', () => {
+    it('gives two lines on the default buttons and one on a short button', () => {
+        expect(nameLines(DEFAULT_GRID_LAYOUT.text, false)).toBe(2);
+        expect(nameLines(DEFAULT_GRID_LAYOUT.image, true)).toBe(2);
+        expect(nameLines({ ...DEFAULT_GRID_LAYOUT.text, height: 48 }, false)).toBe(1);
+        expect(nameLines({ ...DEFAULT_GRID_LAYOUT.image, height: 80 }, true)).toBe(1);
+    });
+});
+
 describe('applyGridLayout', () => {
     function fakeGrid() {
         const props = {};
@@ -54,7 +63,7 @@ describe('applyGridLayout', () => {
         const grid = fakeGrid();
         applyGridLayout(grid, normalizeGridLayout({ showImages: true }));
         expect(grid.imageMode).toBe(true);
-        expect(grid.props).toEqual({ '--btn-min-w': '180px', '--btn-h': '170px', '--btn-gap': '40px', '--btn-radius': '10px', '--btn-font': '20px', '--img-size': '84px' });
+        expect(grid.props).toEqual({ '--btn-min-w': '180px', '--btn-h': '170px', '--btn-gap': '40px', '--btn-radius': '10px', '--btn-font': '20px', '--name-lines': '2', '--img-size': '84px' });
     });
 
     it('uses the text set and drops the image size in text mode', () => {
@@ -62,6 +71,6 @@ describe('applyGridLayout', () => {
         applyGridLayout(grid, normalizeGridLayout({ showImages: true }));
         applyGridLayout(grid, normalizeGridLayout({ showImages: false }));
         expect(grid.imageMode).toBe(false);
-        expect(grid.props).toEqual({ '--btn-min-w': '140px', '--btn-h': '90px', '--btn-gap': '40px', '--btn-radius': '10px', '--btn-font': '20px' });
+        expect(grid.props).toEqual({ '--btn-min-w': '140px', '--btn-h': '90px', '--btn-gap': '40px', '--btn-radius': '10px', '--btn-font': '20px', '--name-lines': '2' });
     });
 });
