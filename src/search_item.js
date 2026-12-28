@@ -14,6 +14,9 @@ const itemsChangedCallbacks = [];
 let searchTimeout = 0;
 let currentQuery = '';
 let currentSortMode = 'color';
+let sortDescending = false;
+// [ascending, descending] labels of the sort modes that reverse on a second click.
+const REVERSIBLE_SORT_LABELS = {name: ['Name A→Z', 'Name Z→A'], price: ['Price ↑', 'Price ↓'], stock: ['Stock ↑', 'Stock ↓']};
 // Active category filter, or null when showing every category. Independent of
 // the sort mode above — sort controls order, this controls which items show.
 let currentCategoryFilter = null;
@@ -21,16 +24,17 @@ function normalizeText(text){ return String(text || '').toLowerCase().trim(); }
 
 // Sort a copy of the items by the chosen mode. 'color' groups items by their
 // owner colour (tagColor), then alphabetically within each group; items with no
-// colour fall to the end. Other modes are simple single-key sorts.
-function sortItems(items, mode){
+// colour fall to the end. Other modes are simple single-key sorts that can be reversed.
+function sortItems(items, mode, descending){
     const sorted = [...items];
+    const direction = descending ? -1 : 1;
     if (mode === 'name') {
-        sorted.sort((a, b) => normalizeText(a.itemName).localeCompare(normalizeText(b.itemName)));
+        sorted.sort((a, b) => direction * normalizeText(a.itemName).localeCompare(normalizeText(b.itemName)));
     } else if (mode === 'price') {
-        sorted.sort((a, b) => (a.sellPrice || 0) - (b.sellPrice || 0));
+        sorted.sort((a, b) => direction * ((a.sellPrice || 0) - (b.sellPrice || 0)));
     } else if (mode === 'stock') {
-        // Items without a stock count go last; their 0 would otherwise sort first.
-        sorted.sort((a, b) => (isStockTracked(b) - isStockTracked(a)) || ((a.stockLevel || 0) - (b.stockLevel || 0)));
+        // Items without a stock count go last in both directions.
+        sorted.sort((a, b) => (isStockTracked(b) - isStockTracked(a)) || direction * ((a.stockLevel || 0) - (b.stockLevel || 0)));
     } else {
         sorted.sort((a, b) => {
             const colorA = a.tagColor || 'zzz';
@@ -51,7 +55,7 @@ export function refreshGrid(){
         filtered = filtered.filter(item => getItemCategories(item).includes(currentCategoryFilter));
     }
     search_stats_element.textContent = filtered.length;
-    renderItemGrid(sortItems(filtered, currentSortMode));
+    renderItemGrid(sortItems(filtered, currentSortMode, sortDescending), allItems.some(isStockTracked));
 }
 
 export function getItemsStatus() {return itemsStatus;}
@@ -111,9 +115,15 @@ export function initializeSearch(){
 
 function handleSortClick(event){
     const button = event.currentTarget;
-    currentSortMode = button.dataset.sort;
-    document.querySelectorAll('.c-sort-bar__btn[data-sort]')
-        .forEach(btn => btn.classList.toggle('is-active', btn === button));
+    const mode = button.dataset.sort;
+    // A second click on the active mode reverses it. A new mode starts ascending.
+    sortDescending = mode === currentSortMode && Boolean(REVERSIBLE_SORT_LABELS[mode]) && !sortDescending;
+    currentSortMode = mode;
+    document.querySelectorAll('.c-sort-bar__btn[data-sort]').forEach(btn => {
+        const labels = REVERSIBLE_SORT_LABELS[btn.dataset.sort];
+        btn.classList.toggle('is-active', btn === button);
+        if (labels) {btn.textContent = labels[btn === button && sortDescending ? 1 : 0];}
+    });
     refreshGrid();
 }
 
