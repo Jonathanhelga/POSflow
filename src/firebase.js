@@ -7,10 +7,9 @@ import { isStockTracked, checkoutInventoryUpdate } from "./item_type";
 import { initAppCheck, appCheckHeaders } from "./app_check";
 import { serverUrl } from "./server_url";
 import { getDeviceId } from "./device_id";
+import { getBranchId } from "./branch_id";
 
 const SERVER_URL = serverUrl();
-// One shop location today. Saved now so that a later query by branch also finds these records.
-const BRANCH_ID = 'main';
 
 // Best-effort server-authoritative "now" for promo-expiry checks at checkout,
 // so a wrong/rolled-back device clock can't be used to redeem an expired
@@ -226,7 +225,7 @@ export async function submitOrder(orderPayload, uid){
             ...orderPayload,
             items: orderPayload.items.map((item, i) => ({...item, trackStock: tracked[i]})),
             ownerId: uid,
-            branchId: BRANCH_ID,
+            branchId: getBranchId(uid),
             deviceId: getDeviceId(),
             paymentMethod: isValidPaymentMethod(orderPayload.paymentMethod)
                 ? orderPayload.paymentMethod
@@ -276,6 +275,18 @@ export async function saveCategories(categories, uid) {
     if (cachedUserProfile) cachedUserProfile.categories = categories;
 }
 
+// Shop branches, a list of { id, name } on the user profile. A shop that never saved a list has one branch, 'main'.
+export async function fetchBranches(uid) {
+    const profile = await fetchUserProfile(uid);
+    return profile?.branches?.length ? profile.branches : [{ id: 'main', name: 'Main' }];
+}
+
+// setDoc with merge, so that it also works for an account that has no profile document yet.
+export async function saveBranches(branches, uid) {
+    await setDoc(doc(db, "users", uid), { branches }, { merge: true });
+    if (cachedUserProfile) {cachedUserProfile.branches = branches;}
+}
+
 // The Button Layout window's settings (src/grid_layout.js), per account so every device gets them.
 export async function saveGridLayout(uid, gridLayout) {
     await updateDoc(doc(db, "users", uid), { gridLayout });
@@ -323,7 +334,7 @@ export async function upsertCustomerByPhone({ name, phone }, uid) {
 
 export async function addStockUpdateHistory(itemId, qtyAdded, previousStock) {
     const ref = collection(db, 'inventory', itemId, 'stockUpdates');
-    await addDoc(ref, { qtyAdded, previousStock, branchId: BRANCH_ID, deviceId: getDeviceId(), timestamp: serverTimestamp() });
+    await addDoc(ref, { qtyAdded, previousStock, branchId: getBranchId(auth.currentUser?.uid), deviceId: getDeviceId(), timestamp: serverTimestamp() });
 }
 
 export async function fetchStockHistory(itemId, pageSize, lastDoc = null) {

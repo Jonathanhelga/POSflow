@@ -5,7 +5,7 @@ const saveOrder = vi.fn();
 const saveStockRow = vi.fn();
 vi.mock('firebase/app', () => ({ initializeApp: vi.fn() }));
 vi.mock('firebase/app-check', () => ({ initializeAppCheck: vi.fn(), ReCaptchaEnterpriseProvider: class {}, getToken: vi.fn(async () => ({ token: '' })) }));
-vi.mock('firebase/auth', () => ({ getAuth: () => ({ currentUser: null }) }));
+vi.mock('firebase/auth', () => ({ getAuth: () => ({ currentUser: { uid: 'user-1' } }) }));
 vi.mock('firebase/firestore', () => ({
     initializeFirestore: vi.fn(),
     persistentLocalCache: vi.fn(),
@@ -65,5 +65,17 @@ describe('addStockUpdateHistory', () => {
         await addStockUpdateHistory('item-1', 5, 10);
 
         expect(saveStockRow.mock.calls[0][1]).toMatchObject({ qtyAdded: 5, previousStock: 10, branchId: 'main', deviceId: getDeviceId() });
+    });
+});
+
+describe('a device with a chosen branch', () => {
+    it('saves that branch id on the order and on the stock history row', async () => {
+        localStorage.setItem('branchId-user-1', 'a1b2');
+
+        await submitOrder({ items: [{ id: 'item-1', name: 'Tea', quantity: 1 }], paymentMethod: 'cash' }, 'user-1');
+        await addStockUpdateHistory('item-1', 5, 10);
+
+        expect(saveOrder.mock.lastCall[1]).toMatchObject({ branchId: 'a1b2' });
+        expect(saveStockRow.mock.lastCall[1]).toMatchObject({ branchId: 'a1b2' });
     });
 });

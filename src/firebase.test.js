@@ -8,14 +8,33 @@ vi.mock('firebase/app-check', () => ({
     ReCaptchaEnterpriseProvider: class { constructor(siteKey) { this.siteKey = siteKey; } },
     getToken: vi.fn(async () => ({ token: '' })),
 }));
-vi.mock('firebase/firestore', () => ({ initializeFirestore: vi.fn(), persistentLocalCache: vi.fn(), persistentMultipleTabManager: vi.fn() }));
+vi.mock('firebase/firestore', () => ({ initializeFirestore: vi.fn(), persistentLocalCache: vi.fn(), persistentMultipleTabManager: vi.fn(), doc: (db, ...path) => path.join('/'), setDoc: vi.fn(async () => {}) }));
 vi.mock('firebase/auth', () => ({
     getAuth: () => ({ currentUser: { getIdToken: async () => 'test-token' } }),
     sendPasswordResetEmail: vi.fn(async () => {}),
 }));
 
-const { auth, deleteOrder, deleteInventoryItem, resetPassword } = await import('./firebase');
+const { auth, deleteOrder, deleteInventoryItem, resetPassword, fetchBranches, saveBranches, setCachedUserProfile } = await import('./firebase');
 const { sendPasswordResetEmail } = await import('firebase/auth');
+const { setDoc } = await import('firebase/firestore');
+
+describe('branches', () => {
+    it('gives one default branch to a shop that never saved a list', async () => {
+        setCachedUserProfile({ username: 'Sam' });
+
+        expect(await fetchBranches('user-1')).toEqual([{ id: 'main', name: 'Main' }]);
+    });
+
+    it('saves the list on the profile and reads it back', async () => {
+        const branches = [{ id: 'main', name: 'Jakarta' }, { id: 'a1b2', name: 'Bandung' }];
+        setCachedUserProfile({ username: 'Sam' });
+
+        await saveBranches(branches, 'user-1');
+
+        expect(setDoc).toHaveBeenCalledWith('users/user-1', { branches }, { merge: true });
+        expect(await fetchBranches('user-1')).toEqual(branches);
+    });
+});
 
 describe('resetPassword', () => {
     it('asks Firebase to send a reset email to the given address', async () => {
