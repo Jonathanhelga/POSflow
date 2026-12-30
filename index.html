@@ -506,6 +506,56 @@
         </div>
     </div>
 
+    <div id="manage-branches-modal" class="c-modal c-modal--center is-hidden">
+        <div class="c-modal__panel" id="c-modal-manage-branches">
+          <header class="c-modal__header">
+            <div>
+              <h2 class="c-modal__title">Branches</h2>
+            </div>
+            <button type="button" class="c-modal__close" aria-label="Close" data-modal-close="manage-branches-modal">&times;</button>
+          </header>
+          <div class="c-modal__body">
+            <p class="branch-hint">Tap the branch where this device is.</p>
+            <ul class="branch-grid" id="js-branch-list">
+              <li id="js-branch-add-card">
+                <button type="button" class="branch-add">
+                  <span class="branch-add__plus" aria-hidden="true">+</span>
+                  Add branch
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+    </div>
+
+    <!-- One branch in the Branches window. The booth colours are CSS variables (styles/manage_branches_modal.css). -->
+    <template id="tpl-branch-card">
+      <li class="branch-card">
+        <button type="button" class="branch-card__main">
+          <svg class="branch-card__booth" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+            <rect x="11" y="26" width="42" height="15" fill="var(--inside)"/>
+            <path d="M10 26h3.5v30H10zM50.5 26H54v30h-3.5z" fill="var(--post)"/>
+            <rect x="9" y="40" width="46" height="16" rx="1.5" fill="var(--wood)"/>
+            <rect x="6" y="37.5" width="52" height="4.5" rx="2" fill="var(--top)"/>
+            <rect x="4" y="55.5" width="56" height="3" rx="1.5" fill="var(--post)"/>
+            <g fill="var(--roof)">
+              <path d="M12 10h8l-3.6 16H6zM28 10h8l1.2 16H26.8zM44 10h8l6 16H47.6z"/>
+              <path d="M6 26h10.4a5.2 5.2 0 0 1-10.4 0zM26.8 26h10.4a5.2 5.2 0 0 1-10.4 0zM47.6 26H58a5.2 5.2 0 0 1-10.4 0z"/>
+            </g>
+            <g fill="var(--stripe)" stroke="var(--roof)">
+              <path d="M20 10h8l-1.2 16H16.4zM36 10h8l3.6 16H37.2z"/>
+              <path d="M16.4 26h10.4a5.2 5.2 0 0 1-10.4 0zM37.2 26h10.4a5.2 5.2 0 0 1-10.4 0z"/>
+            </g>
+          </svg>
+          <span class="branch-card__name"></span>
+          <span class="branch-card__badge">This device</span>
+        </button>
+        <button type="button" class="branch-card__edit" aria-label="Rename">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        </button>
+      </li>
+    </template>
+
     <div id="features-modal" class="c-modal c-modal--center is-hidden">
         <div class="c-modal__panel" id="c-modal-features">
           <header class="c-modal__header">
@@ -570,6 +620,11 @@
                   <svg class="c-tile__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
                   <span class="c-tile__name">Set up Admin PIN</span>
                   <span class="c-tile__desc">Protect deleting items and orders</span>
+                </button>
+                <button id="manage-branches-open" class="c-tile" type="button">
+                  <svg class="c-tile__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+                  <span class="c-tile__name">Branches</span>
+                  <span class="c-tile__desc">Name each location and this device</span>
                 </button>
               </div>
             </section>

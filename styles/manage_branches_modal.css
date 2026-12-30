@@ -1,0 +1,104 @@
+/* Branches window. The window frame comes from manage_categories_modal.css. */
+
+.branch-hint {
+    margin-bottom: 1rem;
+    font-size: 0.95rem;
+    color: var(--clr-text-secondary);
+}
+
+/* At least 2 cards in a row, also on a phone. */
+.branch-grid {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(130px, calc(50% - 7px)), 1fr));
+    gap: 14px;
+}
+.branch-grid li { display: flex; min-width: 0; }
+
+/* Grey booth: this device is not in this branch. */
+.branch-card {
+    position: relative;
+    --roof:   color-mix(in srgb, var(--clr-text-secondary) 50%, var(--clr-panel));
+    --top:    var(--roof);
+    --wood:   color-mix(in srgb, var(--clr-text-secondary) 28%, var(--clr-panel));
+    --inside: color-mix(in srgb, var(--clr-text-secondary) 12%, var(--clr-panel));
+    --post:   color-mix(in srgb, var(--clr-text-secondary) 65%, var(--clr-panel));
+    --stripe: var(--clr-panel);
+}
+
+/* Green booth: this device is in this branch. */
+.branch-card.is-here {
+    --roof:   #5fa56b;
+    --top:    #b9763f;
+    --wood:   #e0a96d;
+    --inside: #dcefd6;
+    --post:   var(--clr-text-secondary);
+    --stripe: #ffffff;
+}
+
+.branch-card__main, .branch-add {
+    width: 100%;
+    min-width: 0;
+    min-height: 168px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 12px 8px;
+    border: 2px solid var(--clr-border);
+    border-radius: var(--radius);
+    background: var(--clr-panel);
+    color: var(--clr-text-primary);
+    font: inherit;
+    font-weight: 600;
+}
+/* The top space keeps the booth below the pencil on a narrow card. */
+.branch-card__main { padding: 28px 6px 8px; }
+.branch-card.is-here .branch-card__main { border-color: var(--clr-status-pos-fg); }
+
+.branch-card__booth { width: 80px; height: 80px; }
+
+.branch-card__name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Hidden, not removed, so that the names of all cards stay at the same height. */
+.branch-card__badge {
+    visibility: hidden;
+    white-space: nowrap;
+    padding: 2px 6px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    background: var(--clr-status-pos-bg);
+    color: var(--clr-status-pos-fg);
+}
+.branch-card.is-here .branch-card__badge { visibility: visible; }
+
+/* The pencil is on top of the card button, because HTML does not allow a button inside a button. */
+.branch-card__edit {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--clr-text-secondary);
+}
+.branch-card__edit svg { width: 16px; height: 16px; }
+
+.branch-add {
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--clr-text-secondary) 50%, transparent);
+    background: transparent;
+    color: var(--clr-text-secondary);
+}
+.branch-add__plus { font-size: 40px; font-weight: 300; line-height: 1; }
