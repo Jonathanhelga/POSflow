@@ -6,6 +6,7 @@ import { isValidPaymentMethod, DEFAULT_PAYMENT_METHOD } from "./payment_methods"
 import { isStockTracked, checkoutInventoryUpdate } from "./item_type";
 import { initAppCheck, appCheckHeaders } from "./app_check";
 import { serverUrl } from "./server_url";
+import { getDeviceId } from "./device_id";
 
 const SERVER_URL = serverUrl();
 
@@ -223,6 +224,9 @@ export async function submitOrder(orderPayload, uid){
             ...orderPayload,
             items: orderPayload.items.map((item, i) => ({...item, trackStock: tracked[i]})),
             ownerId: uid,
+            // One shop location today. Saved now so that a later query by branch also finds these orders.
+            branchId: 'main',
+            deviceId: getDeviceId(),
             paymentMethod: isValidPaymentMethod(orderPayload.paymentMethod)
                 ? orderPayload.paymentMethod
                 : DEFAULT_PAYMENT_METHOD,
