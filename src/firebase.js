@@ -9,6 +9,8 @@ import { serverUrl } from "./server_url";
 import { getDeviceId } from "./device_id";
 
 const SERVER_URL = serverUrl();
+// One shop location today. Saved now so that a later query by branch also finds these records.
+const BRANCH_ID = 'main';
 
 // Best-effort server-authoritative "now" for promo-expiry checks at checkout,
 // so a wrong/rolled-back device clock can't be used to redeem an expired
@@ -224,8 +226,7 @@ export async function submitOrder(orderPayload, uid){
             ...orderPayload,
             items: orderPayload.items.map((item, i) => ({...item, trackStock: tracked[i]})),
             ownerId: uid,
-            // One shop location today. Saved now so that a later query by branch also finds these orders.
-            branchId: 'main',
+            branchId: BRANCH_ID,
             deviceId: getDeviceId(),
             paymentMethod: isValidPaymentMethod(orderPayload.paymentMethod)
                 ? orderPayload.paymentMethod
@@ -322,7 +323,7 @@ export async function upsertCustomerByPhone({ name, phone }, uid) {
 
 export async function addStockUpdateHistory(itemId, qtyAdded, previousStock) {
     const ref = collection(db, 'inventory', itemId, 'stockUpdates');
-    await addDoc(ref, { qtyAdded, previousStock, timestamp: serverTimestamp() });
+    await addDoc(ref, { qtyAdded, previousStock, branchId: BRANCH_ID, deviceId: getDeviceId(), timestamp: serverTimestamp() });
 }
 
 export async function fetchStockHistory(itemId, pageSize, lastDoc = null) {

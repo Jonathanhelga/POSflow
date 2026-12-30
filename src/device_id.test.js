@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // firebase.js initializes the SDK at import time, so the SDK is replaced with stubs.
 const saveOrder = vi.fn();
+const saveStockRow = vi.fn();
 vi.mock('firebase/app', () => ({ initializeApp: vi.fn() }));
 vi.mock('firebase/app-check', () => ({ initializeAppCheck: vi.fn(), ReCaptchaEnterpriseProvider: class {}, getToken: vi.fn(async () => ({ token: '' })) }));
 vi.mock('firebase/auth', () => ({ getAuth: () => ({ currentUser: null }) }));
@@ -13,11 +14,12 @@ vi.mock('firebase/firestore', () => ({
     doc: () => ({ id: 'order-1' }),
     serverTimestamp: () => 'now',
     increment: vi.fn(),
+    addDoc: saveStockRow,
     runTransaction: async (db, work) => work({ get: async () => ({ exists: () => true, data: () => ({ stockLevel: 5 }) }), set: saveOrder, update: vi.fn() }),
 }));
 
 const { getDeviceId } = await import('./device_id');
-const { submitOrder } = await import('./firebase');
+const { submitOrder, addStockUpdateHistory } = await import('./firebase');
 
 function fakeStorage() {
     const values = new Map();
@@ -55,5 +57,13 @@ describe('submitOrder', () => {
         await submitOrder({ items: [{ id: 'item-1', name: 'Tea', quantity: 1 }], paymentMethod: 'cash' }, 'user-1');
 
         expect(saveOrder.mock.calls[0][1]).toMatchObject({ branchId: 'main', deviceId: getDeviceId(), ownerId: 'user-1' });
+    });
+});
+
+describe('addStockUpdateHistory', () => {
+    it('saves the branch id and the device id on the stock history row', async () => {
+        await addStockUpdateHistory('item-1', 5, 10);
+
+        expect(saveStockRow.mock.calls[0][1]).toMatchObject({ qtyAdded: 5, previousStock: 10, branchId: 'main', deviceId: getDeviceId() });
     });
 });
