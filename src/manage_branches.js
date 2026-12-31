@@ -1,12 +1,22 @@
 import { auth, fetchBranches } from './firebase';
-import { getBranchId } from './branch_id';
+import { getBranchId, setBranchId } from './branch_id';
 import { toggleModal } from './modal-handler';
 import { showToast } from './toast';
+
+// Saves the tapped branch for this browser and moves the green booth to its card.
+function moveHere(branch, card) {
+    if (card.classList.contains('is-here')) {return;}
+    if (!setBranchId(auth.currentUser.uid, branch.id)) {showToast('Could not save the branch.', 'error'); return;}
+    document.querySelector('.branch-card.is-here')?.classList.remove('is-here');
+    card.classList.add('is-here');
+    showToast(`This device is now in ${branch.name}.`);
+}
 
 function branchCard(branch, hereId) {
     const card = document.getElementById('tpl-branch-card').content.firstElementChild.cloneNode(true);
     card.querySelector('.branch-card__name').textContent = branch.name;
     card.classList.toggle('is-here', branch.id === hereId);
+    card.querySelector('.branch-card__main').addEventListener('click', () => moveHere(branch, card));
     return card;
 }
 

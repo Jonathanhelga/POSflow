@@ -54,7 +54,7 @@
     font-weight: 600;
 }
 /* The top space keeps the booth below the pencil on a narrow card. */
-.branch-card__main { padding: 28px 6px 8px; }
+.branch-card__main { padding: 28px 6px 8px; cursor: pointer; }
 .branch-card.is-here .branch-card__main { border-color: var(--clr-status-pos-fg); }
 
 .branch-card__booth { width: 80px; height: 80px; }
