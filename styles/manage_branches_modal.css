@@ -102,3 +102,14 @@
     color: var(--clr-text-secondary);
 }
 .branch-add__plus { font-size: 40px; font-weight: 300; line-height: 1; }
+
+/* The name box takes the place of the "+ Add branch" button in the same card. */
+.branch-add.is-hidden { display: none; }
+/* A narrow card has little room, so the sides have less padding. */
+.branch-add-form .c-field__input { padding: 10px 6px; }
+.branch-add-form .btn { width: 100%; padding: 10px 6px; background-color: var(--clr-success); color: white; }
+
+/* Rename: the name box takes the place of the card's 2 buttons. The "Save" button stays, because it is inside the form. */
+.branch-card > form { display: none; }
+.branch-card.is-renaming > form { display: flex; }
+.branch-card.is-renaming > button { display: none; }

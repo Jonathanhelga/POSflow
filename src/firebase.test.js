@@ -8,31 +8,83 @@ vi.mock('firebase/app-check', () => ({
     ReCaptchaEnterpriseProvider: class { constructor(siteKey) { this.siteKey = siteKey; } },
     getToken: vi.fn(async () => ({ token: '' })),
 }));
-vi.mock('firebase/firestore', () => ({ initializeFirestore: vi.fn(), persistentLocalCache: vi.fn(), persistentMultipleTabManager: vi.fn(), doc: (db, ...path) => path.join('/'), setDoc: vi.fn(async () => {}) }));
+vi.mock('firebase/firestore', () => ({ initializeFirestore: vi.fn(), persistentLocalCache: vi.fn(), persistentMultipleTabManager: vi.fn(), doc: (db, ...path) => path.join('/'), runTransaction: vi.fn(), getDoc: vi.fn() }));
 vi.mock('firebase/auth', () => ({
     getAuth: () => ({ currentUser: { getIdToken: async () => 'test-token' } }),
     sendPasswordResetEmail: vi.fn(async () => {}),
 }));
 
-const { auth, deleteOrder, deleteInventoryItem, resetPassword, fetchBranches, saveBranches, setCachedUserProfile } = await import('./firebase');
+const { auth, deleteOrder, deleteInventoryItem, resetPassword, fetchBranches, addBranch, renameBranch, setCachedUserProfile } = await import('./firebase');
 const { sendPasswordResetEmail } = await import('firebase/auth');
-const { setDoc } = await import('firebase/firestore');
+const { runTransaction, getDoc } = await import('firebase/firestore');
 
 describe('branches', () => {
+    // The next read finds this profile on the server.
+    function serverHas(profile) {getDoc.mockResolvedValueOnce({ data: () => profile });}
+
     it('gives one default branch to a shop that never saved a list', async () => {
-        setCachedUserProfile({ username: 'Sam' });
+        serverHas({ username: 'Sam' });
 
         expect(await fetchBranches('user-1')).toEqual([{ id: 'main', name: 'Main' }]);
     });
 
-    it('saves the list on the profile and reads it back', async () => {
-        const branches = [{ id: 'main', name: 'Jakarta' }, { id: 'a1b2', name: 'Bandung' }];
-        setCachedUserProfile({ username: 'Sam' });
+    // Runs the next transaction against this profile on the server, and returns the write that it makes.
+    function onServer(profile) {
+        const set = vi.fn();
+        runTransaction.mockImplementationOnce(async (db, run) => run({ get: async () => ({ data: () => profile }), set }));
+        return set;
+    }
+    const main = { id: 'main', name: 'Main' };
+    const mall = { id: 'a1b2', name: 'Mall' };
 
-        await saveBranches(branches, 'user-1');
+    it('reads the list from the server, not from the older copy in the browser', async () => {
+        setCachedUserProfile({ branches: [main] });
+        serverHas({ branches: [main, mall] });
 
-        expect(setDoc).toHaveBeenCalledWith('users/user-1', { branches }, { merge: true });
-        expect(await fetchBranches('user-1')).toEqual(branches);
+        expect(await fetchBranches('user-1')).toEqual([main, mall]);
+    });
+
+    it('adds a branch to the newest list on the server', async () => {
+        const set = onServer({ branches: [main, mall] });
+        const station = { id: expect.any(String), name: 'Station' };
+
+        expect(await addBranch('Station', 'user-1')).toBe(true);
+
+        expect(set).toHaveBeenCalledWith('users/user-1', { branches: [main, mall, station] }, { merge: true });
+    });
+
+    it('keeps Main when the shop adds its first branch', async () => {
+        const set = onServer(undefined);
+
+        await addBranch('Mall', 'user-1');
+
+        expect(set).toHaveBeenCalledWith('users/user-1', { branches: [main, { id: expect.any(String), name: 'Mall' }] }, { merge: true });
+    });
+
+    it('does not add a name that is already used, also with other capital letters', async () => {
+        const set = onServer({ branches: [main, mall] });
+
+        expect(await addBranch('MALL', 'user-1')).toBe(false);
+
+        expect(set).not.toHaveBeenCalled();
+    });
+
+    it('renames one branch and keeps its ID', async () => {
+        const set = onServer({ branches: [main, mall] });
+
+        expect(await renameBranch('main', 'Jakarta', 'user-1')).toBe(true);
+
+        expect(set).toHaveBeenCalledWith('users/user-1', { branches: [{ id: 'main', name: 'Jakarta' }, mall] }, { merge: true });
+    });
+
+    it('does not take the name of a different branch, but can change its own capital letters', async () => {
+        const refused = onServer({ branches: [main, mall] });
+        expect(await renameBranch('main', 'mall', 'user-1')).toBe(false);
+        expect(refused).not.toHaveBeenCalled();
+
+        const set = onServer({ branches: [main, mall] });
+        expect(await renameBranch('a1b2', 'MALL', 'user-1')).toBe(true);
+        expect(set).toHaveBeenCalledWith('users/user-1', { branches: [main, { id: 'a1b2', name: 'MALL' }] }, { merge: true });
     });
 });
 

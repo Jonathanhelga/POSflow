@@ -276,15 +276,46 @@ export async function saveCategories(categories, uid) {
 }
 
 // Shop branches, a list of { id, name } on the user profile. A shop that never saved a list has one branch, 'main'.
+const DEFAULT_BRANCHES = [{ id: 'main', name: 'Main' }];
+
+// getDoc asks the server first, so that a branch added on another device shows. Offline, it gives the copy on this device.
 export async function fetchBranches(uid) {
-    const profile = await fetchUserProfile(uid);
-    return profile?.branches?.length ? profile.branches : [{ id: 'main', name: 'Main' }];
+    const snap = await getDoc(doc(db, "users", uid));
+    const branches = snap.data()?.branches;
+    return branches?.length ? branches : DEFAULT_BRANCHES;
 }
 
-// setDoc with merge, so that it also works for an account that has no profile document yet.
-export async function saveBranches(branches, uid) {
-    await setDoc(doc(db, "users", uid), { branches }, { merge: true });
-    if (cachedUserProfile) {cachedUserProfile.branches = branches;}
+// Reads the newest list, and saves what `change` makes from it. `change` returns null to save nothing.
+// The transaction reads the list again, so that a branch added on another device is kept.
+async function changeBranches(uid, change) {
+    const ref = doc(db, "users", uid);
+    return runTransaction(db, async (transaction) => {
+        const stored = (await transaction.get(ref)).data()?.branches;
+        const next = change(stored?.length ? stored : DEFAULT_BRANCHES);
+        // set with merge, so that it also works for an account that has no profile document yet.
+        if (next) {transaction.set(ref, { branches: next }, { merge: true });}
+        return Boolean(next);
+    });
+}
+
+function isNameUsed(branches, name) {return branches.some(b => b.name.toLowerCase() === name.toLowerCase());}
+
+// Adds one branch to the list on the server. Returns false if the name is already used.
+export function addBranch(name, uid) {
+    return changeBranches(uid, branches => isNameUsed(branches, name) ? null : [...branches, { id: crypto.randomUUID(), name }]);
+}
+
+// Changes the name of one branch. The ID stays the same. Returns false if a different branch uses the name.
+export function renameBranch(id, name, uid) {
+    function change(branches) {
+        const others = branches.filter(b => b.id !== id);
+        if (isNameUsed(others, name)) {return null;}
+        return branches.map((b) => {
+            if (b.id === id) {return { ...b, name };}
+            return b;
+        });
+    }
+    return changeBranches(uid, change);
 }
 
 // The Button Layout window's settings (src/grid_layout.js), per account so every device gets them.
